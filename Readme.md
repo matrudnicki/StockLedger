@@ -1,5 +1,3 @@
-**
-
 # StockLedger - wymagania funkcjonalne
 
 
@@ -64,6 +62,3 @@ StockLedger to aplikacja służąca do obsługi pojedynczego magazynu. Jest prze
 21. Zapis i odczyt danych z pliku JSON.
 
 22. Obsługa błędów z czytelnymi komunikatami dla użytkownika.
-
-
-**
