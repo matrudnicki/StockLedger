@@ -135,4 +135,195 @@ public class StockTests
 
         Assert.IsAssignableFrom<DomainException>(exception);
     }
+    private static Product CreatePerishable() =>
+    new("MLEKO", "Mleko", Unit.Kilogram, 1m, new Money(4m), tracksExpiry: true);
+
+    [Fact]
+    public void Issue_TakesFromOldestLotFirst()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var location = CreateLocation();
+        var newer = stock.Receive(product, location, Kg(10m), new Money(60m), Today.AddDays(-1));
+        var older = stock.Receive(product, location, Kg(10m), new Money(40m), Today.AddDays(-3));
+
+        var result = stock.Issue(product, Kg(5m), Today);
+
+        var part = Assert.Single(result.Parts);
+        Assert.Same(older, part.Lot);
+        Assert.Equal(new Money(20m), result.TotalCost);
+        Assert.Equal(Kg(5m), older.RemainingQuantity);
+        Assert.Equal(Kg(10m), newer.RemainingQuantity);
+    }
+
+    [Fact]
+    public void Issue_SpansMultipleLots()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var location = CreateLocation();
+        stock.Receive(product, location, Kg(10m), new Money(40m), Today.AddDays(-2));
+        var second = stock.Receive(product, location, Kg(10m), new Money(60m), Today.AddDays(-1));
+
+        var result = stock.Issue(product, Kg(15m), Today);
+
+        Assert.Equal(2, result.Parts.Count);
+        Assert.Equal(new Money(40m), result.Parts[0].Cost);
+        Assert.Equal(new Money(30m), result.Parts[1].Cost);
+        Assert.Equal(new Money(70m), result.TotalCost);
+        Assert.Equal(Kg(15m), result.TotalQuantity);
+        Assert.Equal(new Money(30m), second.RemainingValue);
+    }
+
+    [Fact]
+    public void Issue_RemovesEmptyLots()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        stock.Receive(product, CreateLocation(), Kg(10m), new Money(40m), Today);
+
+        stock.Issue(product, Kg(10m), Today);
+
+        Assert.Empty(stock.Lots);
+    }
+
+    [Fact]
+    public void Issue_MoreThanAvailable_ThrowsAndChangesNothing()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var lot = stock.Receive(product, CreateLocation(), Kg(10m), new Money(40m), Today);
+
+        Assert.Throws<InsufficientStockException>(() => stock.Issue(product, Kg(15m), Today));
+
+        Assert.Equal(Kg(10m), lot.RemainingQuantity);
+        Assert.Equal(Kg(10m), stock.GetQuantity(product));
+    }
+
+    [Fact]
+    public void Issue_NonPositiveQuantity_Throws()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        stock.Receive(product, CreateLocation(), Kg(10m), new Money(40m), Today);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => stock.Issue(product, Kg(0m), Today));
+    }
+
+    [Fact]
+    public void Issue_ProductWithExpiry_TakesEarliestExpiryFirst()
+    {
+        var stock = new Stock();
+        var milk = CreatePerishable();
+        var location = CreateLocation();
+        // Starsze przyjęcie, ale dłuższy termin: FEFO ma wybrać drugą partię.
+        stock.Receive(milk, location, Kg(10m), new Money(40m), Today.AddDays(-5), Today.AddDays(20));
+        var shorter = stock.Receive(milk, location, Kg(10m), new Money(40m), Today.AddDays(-1), Today.AddDays(3));
+
+        var result = stock.Issue(milk, Kg(5m), Today);
+
+        var part = Assert.Single(result.Parts);
+        Assert.Same(shorter, part.Lot);
+    }
+
+    [Fact]
+    public void Issue_SkipsExpiredLots()
+    {
+        var stock = new Stock();
+        var milk = CreatePerishable();
+        var location = CreateLocation();
+        stock.Receive(milk, location, Kg(10m), new Money(40m), Today.AddDays(-10), Today.AddDays(-1));
+        var fresh = stock.Receive(milk, location, Kg(10m), new Money(40m), Today.AddDays(-1), Today.AddDays(10));
+
+        var result = stock.Issue(milk, Kg(5m), Today);
+
+        var part = Assert.Single(result.Parts);
+        Assert.Same(fresh, part.Lot);
+    }
+
+    [Fact]
+    public void Issue_ExpiredStockDoesNotCountAsAvailable()
+    {
+        var stock = new Stock();
+        var milk = CreatePerishable();
+        stock.Receive(milk, CreateLocation(), Kg(10m), new Money(40m), Today.AddDays(-10), Today.AddDays(-1));
+
+        Assert.Throws<InsufficientStockException>(() => stock.Issue(milk, Kg(1m), Today));
+    }
+    private static Product CreateAveraged() =>
+    new("MALT", "Słód", Unit.Kilogram, 1m, new Money(4m), valuation: ValuationType.WeightedAverage);
+
+    [Fact]
+    public void Issue_WeightedAverage_UsesAverageCost()
+    {
+        var stock = new Stock();
+        var malt = CreateAveraged();
+        var location = CreateLocation();
+        stock.Receive(malt, location, Kg(10m), new Money(40m), Today.AddDays(-2));   // 4 zł/kg
+        stock.Receive(malt, location, Kg(10m), new Money(60m), Today.AddDays(-1));   // 6 zł/kg
+
+        var result = stock.Issue(malt, Kg(5m), Today);
+
+        // Średnia to 5 zł/kg, więc 5 kg kosztuje 25 zł (FIFO dałoby 20 zł).
+        Assert.Equal(new Money(25m), result.TotalCost);
+    }
+
+    [Fact]
+    public void Issue_WeightedAverage_KeepsTotalValueConsistent()
+    {
+        var stock = new Stock();
+        var malt = CreateAveraged();
+        var location = CreateLocation();
+        stock.Receive(malt, location, Kg(10m), new Money(40m), Today.AddDays(-2));
+        stock.Receive(malt, location, Kg(10m), new Money(60m), Today.AddDays(-1));
+
+        stock.Issue(malt, Kg(5m), Today);
+
+        Assert.Equal(Kg(15m), stock.GetQuantity(malt));
+        Assert.Equal(new Money(75m), stock.GetValue(malt));   // 100 zł - 25 zł
+    }
+
+    [Fact]
+    public void Issue_WeightedAverage_IssuingEverythingCostsExactlyTotalValue()
+    {
+        var stock = new Stock();
+        var malt = CreateAveraged();
+        var location = CreateLocation();
+        stock.Receive(malt, location, Kg(3m), new Money(10.00m), Today.AddDays(-3));
+        stock.Receive(malt, location, Kg(3m), new Money(10.00m), Today.AddDays(-2));
+        stock.Receive(malt, location, Kg(3m), new Money(10.01m), Today.AddDays(-1));
+
+        var result = stock.Issue(malt, Kg(9m), Today);
+
+        Assert.Equal(new Money(30.01m), result.TotalCost);   // ani grosza w tę ani w tamtą
+        Assert.Empty(stock.Lots);
+    }
+
+    [Fact]
+    public void Issue_Fifo_KeepsLotCosts()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var location = CreateLocation();
+        var older = stock.Receive(product, location, Kg(10m), new Money(40m), Today.AddDays(-2));
+        var newer = stock.Receive(product, location, Kg(10m), new Money(60m), Today.AddDays(-1));
+
+        stock.Issue(product, Kg(5m), Today);
+
+        Assert.Equal(new Money(20m), older.RemainingValue);
+        Assert.Equal(new Money(60m), newer.RemainingValue);
+    }
+
+    [Fact]
+    public void ValuationMethods_For_ReturnsMethodOfRequestedType()
+    {
+        Assert.Equal(ValuationType.Fifo, ValuationMethods.For(ValuationType.Fifo).Type);
+        Assert.Equal(ValuationType.WeightedAverage, ValuationMethods.For(ValuationType.WeightedAverage).Type);
+    }
+
+    [Fact]
+    public void ValuationMethods_For_UnknownType_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => ValuationMethods.For((ValuationType)99));
+    }
 }
