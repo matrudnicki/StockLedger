@@ -221,5 +221,19 @@ public class Stock
         }
         _lots.RemoveAll(lot => lot.IsEmpty);
     }
-    
+    /// <summary>Zapamiętuje obecny stan wszystkich partii, żeby dało się go przywrócić</summary>
+    internal StockSnapshot CreateSnapshot()
+    {
+        return new StockSnapshot(_lots);
+    }
+
+    /// <summary>Przywraca stan zapamiętany w migawce: te same partie z tymi samymi ilościami i wartościami</summary>
+    internal void Restore(StockSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        snapshot.RestoreLots();
+        _lots.Clear();
+        _lots.AddRange(snapshot.Lots);
+    }
 }
