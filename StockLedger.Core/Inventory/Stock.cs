@@ -190,5 +190,36 @@ public class Stock
             throw new LocationCapacityException(location, currentLoad, additionalLoad);
         }
     }
+
+    public void Transfer(Product product, Quantity quantity, Location source, Location destination, DateOnly date)
+    {
+        ArgumentNullException.ThrowIfNull(product);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(destination);
+
+        if (source == destination)
+        {
+            throw new ArgumentException($"Lokalizacja źródłowa i docelowa muszą być różne.");
+        }
+
+        if (quantity.Value <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Przenoszona ilość musi dodatnia.");
+        }
+        var candidates = GetLotsAt(source, GetPickingOrder(product, date));
+        CheckAvailable(product, quantity, candidates);
+        CheckCapacity(product, quantity, destination);
+        
+        ValuationMethods.For(product.Valuation).PrepareForIssue(LotsOf(product));
+        var parts = TakeFromLots(quantity, candidates);
+
+        foreach (var part in parts)
+        {
+            var movedLot = new StockLot(product, destination, part.Quantity, part.Cost, part.Lot.ReceivedOn,
+                part.Lot.ExpiryDate);
+            _lots.Add(movedLot);
+        }
+        _lots.RemoveAll(lot => lot.IsEmpty);
+    }
     
 }
