@@ -166,4 +166,29 @@ public class Stock
 
         return parts;
     }
+    /// <summary>Z podanych partii zostawia tylko te, które leżą w danej lokalizacji</summary>
+    private static List<StockLot> GetLotsAt(Location location, List<StockLot> lots)
+    {
+        var result = new List<StockLot>();
+        foreach (var lot in lots)
+        {
+            if (lot.Location == location)
+            {
+                result.Add(lot);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>Rzuca wyjątek, jeśli lokalizacja nie udźwignie dodatkowej ilości towaru </summary>
+    private void CheckCapacity(Product product, Quantity quantity, Location location)
+    {
+        var additionalLoad = quantity.Value * product.UnitWeightKg;
+        var currentLoad = GetLoadKg(location);
+        if (currentLoad + additionalLoad > location.MaxLoadKg)
+        {
+            throw new LocationCapacityException(location, currentLoad, additionalLoad);
+        }
+    }
+    
 }
