@@ -121,4 +121,50 @@ public class WarehouseSystemTests
 
         Assert.IsAssignableFrom<DomainException>(exception);
     }
+    [Fact]
+    public void CreateReceipt_AddsDraftDocument()
+    {
+        var system = new WarehouseSystem();
+        system.AddContractor(new Contractor("Dostawca", ContractorType.Supplier, "1234563218"));
+
+        var document = system.CreateReceipt(new DateOnly(2026, 12, 4), "123-456-32-18");
+
+        Assert.Same(document, Assert.Single(system.Documents));
+        Assert.Equal(DocumentStatus.Draft, document.Status);
+    }
+
+    [Fact]
+    public void CreateReceipt_ForCustomer_ThrowsAndAddsNothing()
+    {
+        var system = new WarehouseSystem();
+        system.AddContractor(new Contractor("Sklep", ContractorType.Customer, "5260250995"));
+
+        Assert.Throws<DomainException>(() => system.CreateReceipt(new DateOnly(2026, 12, 4), "5260250995"));
+        Assert.Empty(system.Documents);
+    }
+
+    [Fact]
+    public void GetDocument_Missing_Throws()
+    {
+        var system = new WarehouseSystem();
+
+        Assert.Throws<EntityNotFoundException>(() => system.GetDocument(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void PostDocument_ChangesStockAndAssignsNumber()
+    {
+        var system = new WarehouseSystem();
+        var product = system.AddProduct(CreateProduct());
+        var location = system.AddWarehouse("MAG1", "Główny").AddZone("A", "Suche").AddLocation("A-01", 1000m);
+        system.AddContractor(new Contractor("Dostawca", ContractorType.Supplier, "1234563218"));
+        var document = system.CreateReceipt(new DateOnly(2026, 12, 4), "1234563218");
+        document.AddLine(DocumentLine.ForReceipt(product, new Quantity(10m, Unit.Kilogram), new Money(4m), location));
+
+        system.PostDocument(document.Id);
+
+        Assert.Equal(DocumentStatus.Posted, document.Status);
+        Assert.NotNull(document.Number);
+        Assert.Equal(new Quantity(10m, Unit.Kilogram), system.Stock.GetQuantity(product));
+    }
 }
