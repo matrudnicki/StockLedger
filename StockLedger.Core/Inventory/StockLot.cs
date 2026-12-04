@@ -110,4 +110,10 @@ public class StockLot
         }
         RemainingValue = newRemainingValue;
     }
+    /// <summary>Przywraca ilość i wartość zapamiętane w migawce (cofanie nieudanego księgowania)</summary>
+    internal void RestoreState(Quantity quantity, Money value)
+    {
+        RemainingQuantity = quantity;
+        RemainingValue = value;
+    }
 }

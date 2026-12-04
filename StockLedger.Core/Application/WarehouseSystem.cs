@@ -9,6 +9,7 @@ public class WarehouseSystem
     private readonly List<Product> _products = new();
     private readonly List<Warehouse> _warehouses = new();
     private readonly List<Contractor> _contractors = new();
+    private readonly List<Document> _documents = new();
 
     /// <summary>Stan magazynowy (partie towarów)</summary>
     public Stock Stock { get; } = new Stock();
@@ -21,6 +22,9 @@ public class WarehouseSystem
 
     /// <summary>Wszyscy kontrahenci</summary>
     public IReadOnlyList<Contractor> Contractors => _contractors;
+    
+    /// <summary>Wszystkie dokumenty: robocze, zaksięgowane i anulowane</summary>
+    public IReadOnlyList<Document> Documents => _documents;
 
     /// <summary>Dodaje towar do katalogu</summary>
     /// <exception cref="DuplicateCodeException">Gdy towar o takim SKU już istnieje</exception>
@@ -146,5 +150,56 @@ public class WarehouseSystem
         }
 
         throw new EntityNotFoundException("Kontrahent", normalized);
+    }
+    /// <summary>Tworzy roboczy dokument PZ od dostawcy o podanym NIP</summary>
+    /// <exception cref="EntityNotFoundException">Gdy nie ma kontrahenta o takim NIP</exception>
+    /// <exception cref="DomainException">Gdy kontrahent nie jest dostawcą</exception>
+    public ReceiptDocument CreateReceipt(DateOnly date, string supplierTaxId)
+    {
+        var document = new ReceiptDocument(date, GetContractor(supplierTaxId));
+        _documents.Add(document);
+        return document;
+    }
+
+    /// <summary>Tworzy roboczy dokument WZ dla odbiorcy o podanym NIP</summary>
+    /// <exception cref="EntityNotFoundException">Gdy nie ma kontrahenta o takim NIP</exception>
+    /// <exception cref="DomainException">Gdy kontrahent nie jest odbiorcą</exception>
+    public IssueDocument CreateIssue(DateOnly date, string customerTaxId)
+    {
+        var document = new IssueDocument(date, GetContractor(customerTaxId));
+        _documents.Add(document);
+        return document;
+    }
+
+    /// <summary>Tworzy roboczy dokument MM</summary>
+    public TransferDocument CreateTransfer(DateOnly date)
+    {
+        var document = new TransferDocument(date);
+        _documents.Add(document);
+        return document;
+    }
+
+    /// <summary>Zwraca dokument o podanym identyfikatorze</summary>
+    /// <exception cref="EntityNotFoundException">Gdy takiego dokumentu nie ma</exception>
+    public Document GetDocument(Guid id)
+    {
+        foreach (var document in _documents)
+        {
+            if (document.Id == id)
+            {
+                return document;
+            }
+        }
+
+        throw new EntityNotFoundException("Dokument", id.ToString());
+    }
+
+    /// <summary>Księguje dokument o podanym identyfikatorze na stanie magazynu</summary>
+    /// <exception cref="EntityNotFoundException">Gdy takiego dokumentu nie ma</exception>
+    public Document PostDocument(Guid id)
+    {
+        var document = GetDocument(id);
+        document.Post(Stock);
+        return document;
     }
 }
