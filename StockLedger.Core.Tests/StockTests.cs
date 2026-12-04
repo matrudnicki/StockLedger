@@ -494,4 +494,34 @@ public class StockTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => stock.Transfer(product, Kg(0m), first, second, Today));
     }
+    [Fact]
+    public void Restore_UndoesIssueAndBringsBackRemovedLots()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var location = CreateLocation();
+        stock.Receive(product, location, Kg(10m), new Money(40m), Today.AddDays(-1));
+        stock.Receive(product, location, Kg(10m), new Money(60m), Today);
+        var snapshot = stock.CreateSnapshot();
+
+        // Pierwsza partia znika w całości, z drugiej schodzą 2 kg.
+        stock.Issue(product, Kg(12m), Today);
+        stock.Restore(snapshot);
+
+        Assert.Equal(2, stock.Lots.Count);
+        Assert.Equal(Kg(20m), stock.GetQuantity(product));
+        Assert.Equal(new Money(100m), stock.GetValue(product));
+    }
+
+    [Fact]
+    public void Restore_RemovesLotsAddedAfterSnapshot()
+    {
+        var stock = new Stock();
+        var snapshot = stock.CreateSnapshot();
+
+        stock.Receive(CreateProduct(), CreateLocation(), Kg(10m), new Money(40m), Today);
+        stock.Restore(snapshot);
+
+        Assert.Empty(stock.Lots);
+    }
 }
