@@ -13,6 +13,7 @@ public class StockTests
 
     private static Location CreateLocation(decimal maxLoadKg = 1000m) =>
         new Warehouse("MAG1", "Główny").AddZone("A", "Suche").AddLocation("A-01", maxLoadKg);
+    private static Zone CreateZone() => new Warehouse("MAG1", "Główny").AddZone("A", "Suche");
 
     [Fact]
     public void Receive_AddsLotToStock()
@@ -325,5 +326,202 @@ public class StockTests
     public void ValuationMethods_For_UnknownType_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => ValuationMethods.For((ValuationType)99));
+    }
+    [Fact]
+    public void Transfer_MovesQuantityBetweenLocations_KeepsTotals()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var zone = CreateZone();
+        var first = zone.AddLocation("A-01", 1000m);
+        var second = zone.AddLocation("A-02", 1000m);
+        stock.Receive(product, first, Kg(10m), new Money(40m), Today);
+
+        stock.Transfer(product, Kg(4m), first, second, Today);
+
+        Assert.Equal(Kg(10m), stock.GetQuantity(product));
+        Assert.Equal(new Money(40m), stock.GetValue(product));
+        Assert.Equal(6m, stock.GetLoadKg(first));
+        Assert.Equal(4m, stock.GetLoadKg(second));
+    }
+
+    [Fact]
+    public void Transfer_WholeLot_RemovesEmptySourceLot()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var zone = CreateZone();
+        var first = zone.AddLocation("A-01", 1000m);
+        var second = zone.AddLocation("A-02", 1000m);
+        stock.Receive(product, first, Kg(10m), new Money(40m), Today);
+
+        stock.Transfer(product, Kg(10m), first, second, Today);
+
+        var lot = Assert.Single(stock.Lots);
+        Assert.Same(second, lot.Location);
+        Assert.Equal(new Money(40m), lot.RemainingValue);
+    }
+
+    [Fact]
+    public void Transfer_KeepsReceivedDateAndExpiryDate()
+    {
+        var stock = new Stock();
+        var product = new Product("MLEKO", "Mleko", Unit.Kilogram, 1m, new Money(4m), tracksExpiry: true);
+        var zone = CreateZone();
+        var first = zone.AddLocation("A-01", 1000m);
+        var second = zone.AddLocation("A-02", 1000m);
+        stock.Receive(product, first, Kg(10m), new Money(40m), Today.AddDays(-3), Today.AddDays(5));
+
+        stock.Transfer(product, Kg(10m), first, second, Today);
+
+        var lot = Assert.Single(stock.Lots);
+        Assert.Equal(Today.AddDays(-3), lot.ReceivedOn);
+        Assert.Equal(Today.AddDays(5), lot.ExpiryDate);
+    }
+
+    [Fact]
+    public void Transfer_TakesOldestLotFirst_AndCarriesItsCost()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var zone = CreateZone();
+        var first = zone.AddLocation("A-01", 1000m);
+        var second = zone.AddLocation("A-02", 1000m);
+        stock.Receive(product, first, Kg(5m), new Money(10m), Today.AddDays(-10));
+        stock.Receive(product, first, Kg(5m), new Money(30m), Today);
+
+        stock.Transfer(product, Kg(5m), first, second, Today);
+
+        var moved = stock.Lots.Single(lot => lot.Location == second);
+        var left = stock.Lots.Single(lot => lot.Location == first);
+        Assert.Equal(new Money(10m), moved.RemainingValue);
+        Assert.Equal(new Money(30m), left.RemainingValue);
+    }
+
+    [Fact]
+    public void Transfer_WeightedAverage_KeepsTotalValueAndMovesAverageCost()
+    {
+        var stock = new Stock();
+        var product = new Product("SLOD", "Słód", Unit.Kilogram, 1m, new Money(4m),
+            valuation: ValuationType.WeightedAverage);
+        var zone = CreateZone();
+        var first = zone.AddLocation("A-01", 1000m);
+        var second = zone.AddLocation("A-02", 1000m);
+        stock.Receive(product, first, Kg(10m), new Money(40m), Today.AddDays(-5));
+        stock.Receive(product, first, Kg(10m), new Money(80m), Today);
+
+        stock.Transfer(product, Kg(10m), first, second, Today);
+
+        var moved = stock.Lots.Single(lot => lot.Location == second);
+        Assert.Equal(new Money(60m), moved.RemainingValue);
+        Assert.Equal(new Money(120m), stock.GetValue(product));
+    }
+
+    [Fact]
+    public void Transfer_OnlyUsesLotsFromSourceLocation()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var zone = CreateZone();
+        var first = zone.AddLocation("A-01", 1000m);
+        var second = zone.AddLocation("A-02", 1000m);
+        stock.Receive(product, first, Kg(5m), new Money(10m), Today);
+        stock.Receive(product, second, Kg(5m), new Money(10m), Today);
+
+        // Łącznie jest 10 kg, ale w lokalizacji źródłowej tylko 5.
+        Assert.Throws<InsufficientStockException>(
+            () => stock.Transfer(product, Kg(6m), first, second, Today));
+    }
+
+    [Fact]
+    public void Transfer_InsufficientStock_ThrowsAndChangesNothing()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var zone = CreateZone();
+        var first = zone.AddLocation("A-01", 1000m);
+        var second = zone.AddLocation("A-02", 1000m);
+        stock.Receive(product, first, Kg(10m), new Money(40m), Today);
+
+        Assert.Throws<InsufficientStockException>(
+            () => stock.Transfer(product, Kg(11m), first, second, Today));
+
+        var lot = Assert.Single(stock.Lots);
+        Assert.Same(first, lot.Location);
+        Assert.Equal(Kg(10m), lot.RemainingQuantity);
+    }
+
+    [Fact]
+    public void Transfer_ExceedingDestinationCapacity_ThrowsAndChangesNothing()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var zone = CreateZone();
+        var first = zone.AddLocation("A-01", 1000m);
+        var second = zone.AddLocation("A-02", 5m);
+        stock.Receive(product, first, Kg(10m), new Money(40m), Today);
+
+        Assert.Throws<LocationCapacityException>(
+            () => stock.Transfer(product, Kg(6m), first, second, Today));
+
+        var lot = Assert.Single(stock.Lots);
+        Assert.Same(first, lot.Location);
+        Assert.Equal(Kg(10m), lot.RemainingQuantity);
+    }
+
+    [Fact]
+    public void Transfer_SameLocation_Throws()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var location = CreateLocation();
+        stock.Receive(product, location, Kg(10m), new Money(40m), Today);
+
+        Assert.Throws<ArgumentException>(
+            () => stock.Transfer(product, Kg(1m), location, location, Today));
+    }
+
+    [Fact]
+    public void Transfer_ZeroQuantity_Throws()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var zone = CreateZone();
+        var first = zone.AddLocation("A-01", 1000m);
+        var second = zone.AddLocation("A-02", 1000m);
+        stock.Receive(product, first, Kg(10m), new Money(40m), Today);
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => stock.Transfer(product, Kg(0m), first, second, Today));
+    }
+    [Fact]
+    public void Restore_UndoesIssueAndBringsBackRemovedLots()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var location = CreateLocation();
+        stock.Receive(product, location, Kg(10m), new Money(40m), Today.AddDays(-1));
+        stock.Receive(product, location, Kg(10m), new Money(60m), Today);
+        var snapshot = stock.CreateSnapshot();
+
+        // Pierwsza partia znika w całości, z drugiej schodzą 2 kg.
+        stock.Issue(product, Kg(12m), Today);
+        stock.Restore(snapshot);
+
+        Assert.Equal(2, stock.Lots.Count);
+        Assert.Equal(Kg(20m), stock.GetQuantity(product));
+        Assert.Equal(new Money(100m), stock.GetValue(product));
+    }
+
+    [Fact]
+    public void Restore_RemovesLotsAddedAfterSnapshot()
+    {
+        var stock = new Stock();
+        var snapshot = stock.CreateSnapshot();
+
+        stock.Receive(CreateProduct(), CreateLocation(), Kg(10m), new Money(40m), Today);
+        stock.Restore(snapshot);
+
+        Assert.Empty(stock.Lots);
     }
 }

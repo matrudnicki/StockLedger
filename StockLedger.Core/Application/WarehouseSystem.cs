@@ -1,0 +1,205 @@
+﻿namespace StockLedger.Core;
+
+/// <summary>
+/// Korzeń aplikacji: katalog towarów, magazyny, kontrahenci i stan magazynowy.
+/// Korzystają z niego program testowy i API.
+/// </summary>
+public class WarehouseSystem
+{
+    private readonly List<Product> _products = new();
+    private readonly List<Warehouse> _warehouses = new();
+    private readonly List<Contractor> _contractors = new();
+    private readonly List<Document> _documents = new();
+
+    /// <summary>Stan magazynowy (partie towarów)</summary>
+    public Stock Stock { get; } = new Stock();
+
+    /// <summary>Wszystkie towary w katalogu</summary>
+    public IReadOnlyList<Product> Products => _products;
+
+    /// <summary>Wszystkie magazyny</summary>
+    public IReadOnlyList<Warehouse> Warehouses => _warehouses;
+
+    /// <summary>Wszyscy kontrahenci</summary>
+    public IReadOnlyList<Contractor> Contractors => _contractors;
+    
+    /// <summary>Wszystkie dokumenty: robocze, zaksięgowane i anulowane</summary>
+    public IReadOnlyList<Document> Documents => _documents;
+
+    /// <summary>Dodaje towar do katalogu</summary>
+    /// <exception cref="DuplicateCodeException">Gdy towar o takim SKU już istnieje</exception>
+    public Product AddProduct(Product product)
+    {
+        ArgumentNullException.ThrowIfNull(product);
+
+        foreach (var existing in _products)
+        {
+            if (existing.Sku == product.Sku)
+            {
+                throw new DuplicateCodeException("Towar", product.Sku);
+            }
+        }
+
+        _products.Add(product);
+        return product;
+    }
+
+    /// <summary>Zwraca towar o podanym SKU (wielkość liter nie ma znaczenia)</summary>
+    /// <exception cref="EntityNotFoundException">Gdy takiego towaru nie ma</exception>
+    public Product GetProduct(string sku)
+    {
+        var normalized = Guard.Code(sku, nameof(sku));
+
+        foreach (var product in _products)
+        {
+            if (product.Sku == normalized)
+            {
+                return product;
+            }
+        }
+
+        throw new EntityNotFoundException("Towar", normalized);
+    }
+
+    /// <summary>Tworzy i dodaje magazyn</summary>
+    /// <exception cref="DuplicateCodeException">Gdy magazyn o takim kodzie już istnieje</exception>
+    public Warehouse AddWarehouse(string code, string name)
+    {
+        var normalized = Guard.Code(code, nameof(code));
+
+        foreach (var existing in _warehouses)
+        {
+            if (existing.Code == normalized)
+            {
+                throw new DuplicateCodeException("Magazyn", normalized);
+            }
+        }
+
+        var warehouse = new Warehouse(normalized, name);
+        _warehouses.Add(warehouse);
+        return warehouse;
+    }
+
+    /// <summary>Zwraca magazyn o podanym kodzie</summary>
+    /// <exception cref="EntityNotFoundException">Gdy takiego magazynu nie ma</exception>
+    public Warehouse GetWarehouse(string code)
+    {
+        var normalized = Guard.Code(code, nameof(code));
+
+        foreach (var warehouse in _warehouses)
+        {
+            if (warehouse.Code == normalized)
+            {
+                return warehouse;
+            }
+        }
+
+        throw new EntityNotFoundException("Magazyn", normalized);
+    }
+
+    /// <summary>Zwraca lokalizację po pełnym kodzie w postaci MAGAZYN/STREFA/LOKALIZACJA</summary>
+    /// <exception cref="EntityNotFoundException">Gdy takiej lokalizacji nie ma</exception>
+    public Location GetLocation(string fullCode)
+    {
+        var normalized = Guard.Code(fullCode, nameof(fullCode));
+
+        foreach (var warehouse in _warehouses)
+        {
+            foreach (var location in warehouse.Locations)
+            {
+                if (location.FullCode == normalized)
+                {
+                    return location;
+                }
+            }
+        }
+
+        throw new EntityNotFoundException("Lokalizacja", normalized);
+    }
+
+    /// <summary>Dodaje kontrahenta</summary>
+    /// <exception cref="DuplicateCodeException">Gdy kontrahent o takim NIP już istnieje</exception>
+    public Contractor AddContractor(Contractor contractor)
+    {
+        ArgumentNullException.ThrowIfNull(contractor);
+
+        foreach (var existing in _contractors)
+        {
+            if (existing.TaxId == contractor.TaxId)
+            {
+                throw new DuplicateCodeException("Kontrahent", contractor.TaxId);
+            }
+        }
+
+        _contractors.Add(contractor);
+        return contractor;
+    }
+
+    /// <summary>Zwraca kontrahenta o podanym NIP (z myślnikami albo bez)</summary>
+    /// <exception cref="EntityNotFoundException">Gdy takiego kontrahenta nie ma</exception>
+    public Contractor GetContractor(string taxId)
+    {
+        var normalized = Contractor.NormalizeNip(Guard.NotBlank(taxId, nameof(taxId)));
+
+        foreach (var contractor in _contractors)
+        {
+            if (contractor.TaxId == normalized)
+            {
+                return contractor;
+            }
+        }
+
+        throw new EntityNotFoundException("Kontrahent", normalized);
+    }
+    /// <summary>Tworzy roboczy dokument PZ od dostawcy o podanym NIP</summary>
+    /// <exception cref="EntityNotFoundException">Gdy nie ma kontrahenta o takim NIP</exception>
+    /// <exception cref="DomainException">Gdy kontrahent nie jest dostawcą</exception>
+    public ReceiptDocument CreateReceipt(DateOnly date, string supplierTaxId)
+    {
+        var document = new ReceiptDocument(date, GetContractor(supplierTaxId));
+        _documents.Add(document);
+        return document;
+    }
+
+    /// <summary>Tworzy roboczy dokument WZ dla odbiorcy o podanym NIP</summary>
+    /// <exception cref="EntityNotFoundException">Gdy nie ma kontrahenta o takim NIP</exception>
+    /// <exception cref="DomainException">Gdy kontrahent nie jest odbiorcą</exception>
+    public IssueDocument CreateIssue(DateOnly date, string customerTaxId)
+    {
+        var document = new IssueDocument(date, GetContractor(customerTaxId));
+        _documents.Add(document);
+        return document;
+    }
+
+    /// <summary>Tworzy roboczy dokument MM</summary>
+    public TransferDocument CreateTransfer(DateOnly date)
+    {
+        var document = new TransferDocument(date);
+        _documents.Add(document);
+        return document;
+    }
+
+    /// <summary>Zwraca dokument o podanym identyfikatorze</summary>
+    /// <exception cref="EntityNotFoundException">Gdy takiego dokumentu nie ma</exception>
+    public Document GetDocument(Guid id)
+    {
+        foreach (var document in _documents)
+        {
+            if (document.Id == id)
+            {
+                return document;
+            }
+        }
+
+        throw new EntityNotFoundException("Dokument", id.ToString());
+    }
+
+    /// <summary>Księguje dokument o podanym identyfikatorze na stanie magazynu</summary>
+    /// <exception cref="EntityNotFoundException">Gdy takiego dokumentu nie ma</exception>
+    public Document PostDocument(Guid id)
+    {
+        var document = GetDocument(id);
+        document.Post(Stock);
+        return document;
+    }
+}

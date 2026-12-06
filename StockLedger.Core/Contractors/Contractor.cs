@@ -110,5 +110,5 @@ public class Contractor
 
     }
     
-    private static string NormalizeNip(string nip) => nip.Replace("-", "").Replace(" ", "");
+    internal static string NormalizeNip(string nip) => nip.Replace("-", "").Replace(" ", "");
 }

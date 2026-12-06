@@ -166,4 +166,74 @@ public class Stock
 
         return parts;
     }
+    /// <summary>Z podanych partii zostawia tylko te, które leżą w danej lokalizacji</summary>
+    private static List<StockLot> GetLotsAt(Location location, List<StockLot> lots)
+    {
+        var result = new List<StockLot>();
+        foreach (var lot in lots)
+        {
+            if (lot.Location == location)
+            {
+                result.Add(lot);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>Rzuca wyjątek, jeśli lokalizacja nie udźwignie dodatkowej ilości towaru </summary>
+    private void CheckCapacity(Product product, Quantity quantity, Location location)
+    {
+        var additionalLoad = quantity.Value * product.UnitWeightKg;
+        var currentLoad = GetLoadKg(location);
+        if (currentLoad + additionalLoad > location.MaxLoadKg)
+        {
+            throw new LocationCapacityException(location, currentLoad, additionalLoad);
+        }
+    }
+
+    public void Transfer(Product product, Quantity quantity, Location source, Location destination, DateOnly date)
+    {
+        ArgumentNullException.ThrowIfNull(product);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(destination);
+
+        if (source == destination)
+        {
+            throw new ArgumentException($"Lokalizacja źródłowa i docelowa muszą być różne.");
+        }
+
+        if (quantity.Value <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Przenoszona ilość musi dodatnia.");
+        }
+        var candidates = GetLotsAt(source, GetPickingOrder(product, date));
+        CheckAvailable(product, quantity, candidates);
+        CheckCapacity(product, quantity, destination);
+        
+        ValuationMethods.For(product.Valuation).PrepareForIssue(LotsOf(product));
+        var parts = TakeFromLots(quantity, candidates);
+
+        foreach (var part in parts)
+        {
+            var movedLot = new StockLot(product, destination, part.Quantity, part.Cost, part.Lot.ReceivedOn,
+                part.Lot.ExpiryDate);
+            _lots.Add(movedLot);
+        }
+        _lots.RemoveAll(lot => lot.IsEmpty);
+    }
+    /// <summary>Zapamiętuje obecny stan wszystkich partii, żeby dało się go przywrócić</summary>
+    internal StockSnapshot CreateSnapshot()
+    {
+        return new StockSnapshot(_lots);
+    }
+
+    /// <summary>Przywraca stan zapamiętany w migawce: te same partie z tymi samymi ilościami i wartościami</summary>
+    internal void Restore(StockSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        snapshot.RestoreLots();
+        _lots.Clear();
+        _lots.AddRange(snapshot.Lots);
+    }
 }
