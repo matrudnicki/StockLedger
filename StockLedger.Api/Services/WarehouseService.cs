@@ -62,6 +62,46 @@ public class WarehouseService
         }
     }
 
+    /// <summary>Wszyscy kontrahenci</summary>
+    public List<ContractorDto> GetContractors()
+    {
+        lock (_lock)
+        {
+            var result = new List<ContractorDto>();
+            foreach (var contractor in _system.Contractors)
+            {
+                result.Add(ContractorMapper.ToDto(contractor));
+            }
+            return result;
+        }
+    }
+
+    /// <summary>Kontrahent o podanym NIP (z "-" lub bez)</summary>
+    public ContractorDto GetContractor(string taxId)
+    {
+        lock (_lock)
+        {
+            return ContractorMapper.ToDto(_system.GetContractor(taxId));
+        }
+    }
+
+    /// <summary>Dodaje kontrahenta</summary>
+    public ContractorDto AddContractor(CreateContractorRequest request)
+    {
+        lock (_lock)
+        {
+            var contractor = new Contractor(
+                request.Name,
+                ParseContractorType(request.Type),
+                request.TaxId,
+                request.Email);
+
+            _system.AddContractor(contractor);
+            return ContractorMapper.ToDto(contractor);
+
+        }
+    }
+    
     private static Unit ParseUnit(string text)
     {
         // TryParse przyjmuje też liczby (np. "99"), dlatego dodatkowo IsDefined.
@@ -82,4 +122,15 @@ public class WarehouseService
 
         throw new ArgumentException($"Nieznana metoda wyceny: {text}.");
     }
+
+    private static ContractorType ParseContractorType(string text)
+    {
+        if (Enum.TryParse(text, true, out ContractorType type) && Enum.IsDefined(type))
+        {
+            return type;
+        }
+
+        throw new ArgumentException($"Nieznany typ kontrahenta: {text}.");
+    }
+    
 }
