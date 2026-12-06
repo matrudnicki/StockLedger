@@ -1,0 +1,6 @@
+@StockLedger.Api_HostAddress = http://localhost:5070
+
+GET {{StockLedger.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
