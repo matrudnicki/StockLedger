@@ -6,6 +6,8 @@ public class Product
 {
     private string _name =  string.Empty;
     private Money _listPrice;
+    private string _category = "Ogólne";
+    private decimal _minStock;
 
     public Product(string sku, string name, Unit unit, decimal unitWeightKg, Money listPrice, bool tracksExpiry = false,
         ValuationType valuation = ValuationType.Fifo)
@@ -62,6 +64,52 @@ public class Product
     
     /// <summary>Metoda wyceny wartości towaru </summary>
     public ValuationType Valuation { get; }
+    
+    /// <summary>Kategoria towaru, np. "Surowce" (domyślnie "Ogólne")</summary>
+    /// <exception cref="ArgumentException">Gdy kategoria jest pusta</exception>
+    public string Category
+    {
+        get => _category;
+        set => _category = Guard.NotBlank(value, nameof(value));
+    }
+
+    /// <summary>Minimalny stan w jednostce towaru. Poniżej pojawia się ostrzeżenie, 0 oznacza brak ostrzeżeń</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Gdy wartość jest ujemna</exception>
+    public decimal MinStock
+    {
+        get => _minStock;
+        set
+        {
+            if (value < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Minimalny stan nie może być ujemny.");
+            }
+
+            _minStock = value;
+        }
+    }
+
+    /// <summary>Czy towar jest aktywny. Wycofanego towaru nie można przyjąć na magazyn</summary>
+    public bool IsActive { get; private set; } = true;
+
+    /// <summary>Wycofuje towar (zostaje w kartotece i historii, ale nie można go już przyjmować)</summary>
+    public void Deactivate()
+    {
+        IsActive = false;
+    }
+
+    /// <summary>Przywraca wycofany towar</summary>
+    public void Activate()
+    {
+        IsActive = true;
+    }
+
+    /// <summary>Czy SKU albo nazwa zawiera podany tekst (wielkość liter bez znaczenia)</summary>
+    public bool MatchesText(string text)
+    {
+        return Sku.Contains(text, StringComparison.OrdinalIgnoreCase)
+               || Name.Contains(text, StringComparison.OrdinalIgnoreCase);
+    }
     
     /// <inheritdoc/>
 
