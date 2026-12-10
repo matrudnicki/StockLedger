@@ -1,6 +1,7 @@
 ﻿namespace StockLedger.Contracts;
 
-public class CreateProductRequest
+/// <summary>Towar w odpowiedzi API</summary>
+public class ProductDto
 {
     public string Sku { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
@@ -8,5 +9,5 @@ public class CreateProductRequest
     public decimal UnitWeightKg { get; set; }
     public decimal ListPrice { get; set; }
     public bool TracksExpiry { get; set; }
-    public string Valuation { get; set; } = "Fifo";
+    public string Valuation { get; set; } = string.Empty;
 }
