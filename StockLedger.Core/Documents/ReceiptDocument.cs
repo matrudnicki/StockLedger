@@ -41,7 +41,10 @@ public class ReceiptDocument : Document
         {
             throw new ArgumentException("Do PZ pasuje tylko linia przyjęcia (ForReceipt).", nameof(line));
         }
-
+        if (!line.Product.IsActive)
+        {
+            throw new DomainException($"Towar {line.Product.Sku} jest wycofany i nie można go przyjąć.");
+        }
         if (line.Product.TracksExpiry && line.ExpiryDate is null)
         {
             throw new DomainException($"Towar {line.Product.Sku} wymaga daty ważności.");

@@ -78,4 +78,15 @@ public class ReceiptDocumentTests
         Assert.Equal(DocumentStatus.Draft, document.Status);
         Assert.Null(document.Number);
     }
+    [Fact]
+    public void AddLine_InactiveProduct_Throws()
+    {
+        var document = new ReceiptDocument(Today, CreateSupplier());
+        var product = CreateProduct();
+        product.Deactivate();
+
+        Assert.Throws<DomainException>(
+            () => document.AddLine(DocumentLine.ForReceipt(product, Kg(1m), new Money(4m), CreateLocation())));
+        Assert.Empty(document.Lines);
+    }
 }
