@@ -305,4 +305,32 @@ public class WarehouseSystem
 
         return history;
     }
+    /// <summary>Aktywne towary z ustawionym minimum, których stan spadł poniżej minimum</summary>
+    public IReadOnlyList<Product> GetLowStockProducts()
+    {
+        var result = new List<Product>();
+        foreach (var product in _products)
+        {
+            if (product.IsActive && product.MinStock > 0 && Stock.GetQuantity(product).Value < product.MinStock)
+            {
+                result.Add(product);
+            }
+        }
+        return result;
+    }
+    /// <summary>Obroty każdego towaru w okresie od from do to (włącznie)</summary>
+    /// <exception cref="ArgumentException">Gdy początek okresu jest późniejszy niż koniec</exception>
+    public IReadOnlyList<TurnoverItem> GetTurnover(DateOnly from, DateOnly to)
+    {
+        if (from > to)
+        {
+            throw new ArgumentException("Początek okresu nie może być późniejszy niż koniec.", nameof(from));
+        }
+        var result = new List<TurnoverItem>();
+        foreach (var product in _products)
+        {
+            result.Add(TurnoverItem.FromHistory(product, GetProductHistory(product.Sku), from, to));
+        }
+        return result;
+    }
 }

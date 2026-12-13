@@ -121,4 +121,54 @@ public class ReportsTests
 
         Assert.Equal(Kg(10m), Assert.Single(history).Quantity);
     }
+        [Fact]
+    public void Turnover_SplitsMovementsIntoOpeningReceivedIssuedAndClosing()
+    {
+        var system = CreateSystem();
+        var december = new DateOnly(2026, 12, 1);
+        PostReceipt(system, december, 10m, 4m);               // 1.12: +10, przed okresem
+        PostIssue(system, december.AddDays(4), 4m);           // 5.12: -4, koszt 16 zł
+        PostReceipt(system, december.AddDays(9), 5m, 6m);     // 10.12: +5, wartość 30 zł
+        PostIssue(system, december.AddDays(19), 3m);          // 20.12: -3, po okresie
+
+        var item = Assert.Single(system.GetTurnover(december.AddDays(4), december.AddDays(9)));
+
+        Assert.Equal(10m, item.OpeningQuantity);
+        Assert.Equal(5m, item.ReceivedQuantity);
+        Assert.Equal(4m, item.IssuedQuantity);
+        Assert.Equal(11m, item.ClosingQuantity);
+        Assert.Equal(new Money(30m), item.ReceivedValue);
+        Assert.Equal(new Money(16m), item.IssuedValue);
+    }
+
+    [Fact]
+    public void Turnover_FromAfterTo_Throws()
+    {
+        var system = CreateSystem();
+
+        Assert.Throws<ArgumentException>(() => system.GetTurnover(Today, Today.AddDays(-1)));
+    }
+
+    [Fact]
+    public void LowStockProducts_ReturnsActiveProductsBelowMinimum()
+    {
+        var system = CreateSystem();
+        var location = system.GetLocation("MAG1/A/A-01");
+        var malt = system.GetProduct("SLOD");
+        malt.MinStock = 20m;
+        var hop = system.AddProduct(new Product("CHMIEL", "Chmiel", Unit.Kilogram, 1m, new Money(80m)));
+        hop.MinStock = 5m;
+        var yeast = system.AddProduct(new Product("DROZDZE", "Drożdże", Unit.Kilogram, 1m, new Money(30m)));
+        yeast.MinStock = 5m;
+        yeast.Deactivate();
+        system.AddProduct(new Product("CUKIER", "Cukier", Unit.Kilogram, 1m, new Money(3m)));
+        system.Stock.Receive(malt, location, Kg(10m), new Money(40m), Today);
+        system.Stock.Receive(hop, location, Kg(10m), new Money(800m), Today);
+
+        var low = system.GetLowStockProducts();
+
+        // Słód: 10 < 20, ostrzeżenie. Chmiel: 10 >= 5, w porządku.
+        // Drożdże wycofane, cukier bez minimum: pomijane.
+        Assert.Same(malt, Assert.Single(low));
+    }
 }
