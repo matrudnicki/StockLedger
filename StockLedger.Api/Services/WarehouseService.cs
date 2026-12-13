@@ -101,6 +101,73 @@ public class WarehouseService
 
         }
     }
+
+
+    /// <summary>
+    /// Wszystkie magazyny ze strefami, lokalizacjami i zajetoscia
+    /// </summary>
+    public List<WarehouseDto> GetWarehouses()
+    {
+        lock (_lock)
+        {
+            var result = new List<WarehouseDto>();
+            foreach (var warehouse in _system.Warehouses)
+            {
+                result.Add(WarehouseMapper.ToDto(warehouse, _system.Stock));
+            }
+
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// Magazyn o podanym kodzie
+    /// </summary>
+    public WarehouseDto GetWarehouse(string code)
+    {
+        lock (_lock)
+        {
+            return WarehouseMapper.ToDto(_system.GetWarehouse(code), _system.Stock);
+        }
+    }
+
+    /// <summary>
+    /// Dodaje magazyn
+    /// </summary>
+    public WarehouseDto AddWarehouse(CreateWarehouseRequest request)
+    {
+        lock (_lock)
+        {
+            var warehouse = _system.AddWarehouse(request.Code, request.Name);
+            return WarehouseMapper.ToDto(warehouse, _system.Stock);
+            
+        }
+    }
+    
+    /// <summary>
+    /// Dodaje strefę do magazynu
+    /// </summary>
+    public ZoneDto AddZone(string warehouseCode, CreateZoneRequest request)
+    {
+        lock (_lock)
+        {
+            var zone = _system.GetWarehouse(warehouseCode).AddZone(request.Code, request.Name);
+            return WarehouseMapper.ToDto(zone, _system.Stock);
+        }
+    }
+    
+    /// <summary>
+    /// Dodaje lokalizację do strefy do magazynu
+    /// </summary>
+    public LocationDto AddLocation(string warehouseCode, string zoneCode, CreateLocationRequest request)
+    {
+        lock (_lock)
+        {
+            var zone = FindZone(_system.GetWarehouse(warehouseCode), zoneCode);
+            var location = zone.AddLocation(request.Code, request.MaxLoadKg);
+            return WarehouseMapper.ToDto(location, _system.Stock);
+        }
+    }
     
     private static Unit ParseUnit(string text)
     {
@@ -132,5 +199,19 @@ public class WarehouseService
 
         throw new ArgumentException($"Nieznany typ kontrahenta: {text}.");
     }
-    
+
+    private static Zone FindZone(Warehouse warehouse, string zoneCode)
+    {
+        var normalized = zoneCode.Trim().ToUpperInvariant();
+
+        foreach (var zone in warehouse.Zones)
+        {
+            if (zone.Code == normalized)
+            {
+                return zone;
+            }
+        }
+
+        throw new EntityNotFoundException("Strefa", normalized);
+    }
 }
