@@ -61,5 +61,71 @@ public class ProductTests
         product.ListPrice = new Money(5m);
         Assert.Equal(new Money(5m), product.ListPrice);
     }
-    
+    [Fact]
+    public void Constructor_SetsDefaultsForNewFields()
+    {
+        var product = CreateProduct();
+
+        Assert.Equal("Ogólne", product.Category);
+        Assert.Equal(0m, product.MinStock);
+        Assert.True(product.IsActive);
+    }
+
+    [Fact]
+    public void Category_SetBlank_Throws()
+    {
+        var product = CreateProduct();
+
+        Assert.Throws<ArgumentException>(() => product.Category = "  ");
+    }
+
+    [Fact]
+    public void Category_Set_TrimsValue()
+    {
+        var product = CreateProduct();
+
+        product.Category = "  Surowce ";
+
+        Assert.Equal("Surowce", product.Category);
+    }
+
+    [Fact]
+    public void MinStock_SetNegative_Throws()
+    {
+        var product = CreateProduct();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => product.MinStock = -1m);
+    }
+
+    [Fact]
+    public void MinStock_Set_UpdatesValue()
+    {
+        var product = CreateProduct();
+
+        product.MinStock = 25m;
+
+        Assert.Equal(25m, product.MinStock);
+    }
+
+    [Fact]
+    public void Deactivate_ThenActivate_TogglesFlag()
+    {
+        var product = CreateProduct();
+
+        product.Deactivate();
+        Assert.False(product.IsActive);
+
+        product.Activate();
+        Assert.True(product.IsActive);
+    }
+
+    [Fact]
+    public void MatchesText_FindsBySkuOrNameIgnoringCase()
+    {
+        var product = CreateProduct();
+
+        Assert.True(product.MatchesText("pils"));
+        Assert.True(product.MatchesText("PILZNE"));
+        Assert.False(product.MatchesText("chmiel"));
+    }
 }

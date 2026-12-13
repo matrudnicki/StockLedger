@@ -60,6 +60,82 @@ public class WarehouseSystem
 
         throw new EntityNotFoundException("Towar", normalized);
     }
+        /// <summary>
+    /// Wyszukuje towary po fragmencie SKU lub nazwy i po kategorii.
+    /// Puste kryterium nie filtruje. Wycofane towary są pomijane, chyba że includeInactive jest true
+    /// </summary>
+    public IReadOnlyList<Product> FindProducts(string? search, string? category, bool includeInactive)
+    {
+        var result = new List<Product>();
+        foreach (var product in _products)
+        {
+            if (MatchesFilter(product, search, category, includeInactive))
+            {
+                result.Add(product);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>Usuwa towar bez historii ruchów. Towar z historią można tylko wycofać</summary>
+    /// <exception cref="EntityNotFoundException">Gdy takiego towaru nie ma</exception>
+    /// <exception cref="DomainException">Gdy towar występuje w dokumencie albo leży w magazynie</exception>
+    public void RemoveProduct(string sku)
+    {
+        var product = GetProduct(sku);
+
+        if (HasHistory(product))
+        {
+            throw new DomainException($"Towar {product.Sku} ma historię ruchów, można go tylko wycofać.");
+        }
+
+        _products.Remove(product);
+    }
+
+    private static bool MatchesFilter(Product product, string? search, string? category, bool includeInactive)
+    {
+        if (!includeInactive && !product.IsActive)
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(search) && !product.MatchesText(search.Trim()))
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(category)
+            && !string.Equals(product.Category, category.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool HasHistory(Product product)
+    {
+        foreach (var document in _documents)
+        {
+            foreach (var line in document.Lines)
+            {
+                if (line.Product.Sku == product.Sku)
+                {
+                    return true;
+                }
+            }
+        }
+
+        foreach (var lot in Stock.Lots)
+        {
+            if (lot.Product.Sku == product.Sku)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Tworzy i dodaje magazyn</summary>
     /// <exception cref="DuplicateCodeException">Gdy magazyn o takim kodzie już istnieje</exception>
