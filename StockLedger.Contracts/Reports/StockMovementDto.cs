@@ -1,4 +1,4 @@
-﻿namespace StockLedger.Contracts.StockLot;
+﻿namespace StockLedger.Contracts;
 
 public class StockMovementDto
 {

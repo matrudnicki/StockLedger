@@ -9,7 +9,7 @@ public class DocumentLineDto
     public string Unit { get; set; } = string.Empty;
     public decimal UnitPrice { get; set; }
     public decimal Value { get; set; }
-    public string? LocationCode { get; set; } = string.Empty;
-    public string? SourceLocationName { get; set; } = string.Empty;
+    public string? LocationCode { get; set; }
+    public string? SourceLocationName { get; set; } 
     public DateOnly? ExpiryDate { get; set; }
 }

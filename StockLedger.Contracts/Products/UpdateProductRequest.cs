@@ -6,8 +6,12 @@
 /// </summary>
 public class UpdateProductRequest
 {
+    /// <summary>Nowa nazwa</summary>
     public string Name { get; set; } = string.Empty;
+    /// <summary>Nowa kategoria</summary>
     public string Category { get; set; } = string.Empty;
+    /// <summary>Nowa cena katalogowa w zł, nieujemna</summary>
     public decimal ListPrice { get; set; }
-    public decimal MinStock { get; set; }  
+    /// <summary>Nowy minimalny stan, nieujemny</summary>
+    public decimal MinStock { get; set; }
 }
