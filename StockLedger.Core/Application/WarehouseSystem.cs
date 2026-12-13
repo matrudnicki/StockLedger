@@ -10,6 +10,7 @@ public class WarehouseSystem
     private readonly List<Warehouse> _warehouses = new();
     private readonly List<Contractor> _contractors = new();
     private readonly List<Document> _documents = new();
+    private readonly List<Document> _postedDocuments = new();
 
     /// <summary>Stan magazynowy (partie towarów)</summary>
     public Stock Stock { get; } = new Stock();
@@ -25,6 +26,8 @@ public class WarehouseSystem
     
     /// <summary>Wszystkie dokumenty: robocze, zaksięgowane i anulowane</summary>
     public IReadOnlyList<Document> Documents => _documents;
+    /// <summary>Zaksięgowane dokumenty w kolejności księgowania</summary>
+    public IReadOnlyList<Document> PostedDocuments => _postedDocuments;
 
     /// <summary>Dodaje towar do katalogu</summary>
     /// <exception cref="DuplicateCodeException">Gdy towar o takim SKU już istnieje</exception>
@@ -200,6 +203,30 @@ public class WarehouseSystem
     {
         var document = GetDocument(id);
         document.Post(Stock);
+        _postedDocuments.Add(document);
         return document;
+    }
+    /// <summary>
+    /// Kartoteka towaru: ruchy z dokumentów zaksięgowanych przez PostDocument,
+    /// w kolejności księgowania, ze stanem po każdym ruchu
+    /// </summary>
+    /// <exception cref="EntityNotFoundException">Gdy takiego towaru nie ma</exception>
+    public IReadOnlyList<StockMovement> GetProductHistory(string sku)
+    {
+        var product = GetProduct(sku);
+        var history = new List<StockMovement>();
+        var balance = Quantity.Zero(product.Unit);
+
+        foreach (var document in _postedDocuments)
+        {
+            foreach (var movement in document.GetMovements(product))
+            {
+                balance = movement.ApplyTo(balance);
+                movement.BalanceAfter = balance;
+                history.Add(movement);
+            }
+        }
+
+        return history;
     }
 }

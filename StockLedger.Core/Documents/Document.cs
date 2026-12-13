@@ -21,30 +21,24 @@ public abstract class Document
 
     /// <summary>Identyfikator nadany od razu, bo roboczy dokument nie ma jeszcze numeru</summary>
     public Guid Id { get; }
-
     /// <summary>Numer, np. PZ/2026/0001. Null do czasu zaksięgowania</summary>
     public string? Number { get; private set; }
-
     /// <summary>Data dokumentu</summary>
     public DateOnly Date { get; }
-
     /// <summary>Status: roboczy, zaksięgowany albo anulowany</summary>
     public DocumentStatus Status { get; private set; }
-
     /// <summary>Kontrahent albo null (przesunięcie MM go nie ma)</summary>
     public Contractor? Contractor { get; }
-
     /// <summary>Linie dokumentu</summary>
     public IReadOnlyList<DocumentLine> Lines => _lines;
-
     /// <summary>Rodzaj dokumentu w numerze: PZ, WZ albo MM</summary>
     public abstract string Prefix { get; }
-
     /// <summary>Sprawdza, czy linia pasuje do tego rodzaju dokumentu</summary>
     protected abstract void ValidateLine(DocumentLine line);
-
     /// <summary>Wykonuje operacje magazynowe dla wszystkich linii</summary>
     protected abstract void Apply(Stock stock);
+    /// <summary>Dopisuje do listy ruchy tego dokumentu dla podanego towaru</summary>
+    protected abstract void AddMovements(Product product, List<StockMovement> movements);
 
     /// <summary>Dodaje linię do roboczego dokumentu</summary>
     /// <exception cref="InvalidDocumentStateException">Gdy dokument nie jest roboczy</exception>
@@ -108,6 +102,17 @@ public abstract class Document
         RequireDraft("anulować");
 
         Status = DocumentStatus.Cancelled;
+    }
+    /// <summary>Ruchy magazynowe tego dokumentu dla podanego towaru. Pusta lista, dopóki dokument nie jest zaksięgowany</summary>
+    public IReadOnlyList<StockMovement> GetMovements(Product product)
+    {
+        ArgumentNullException.ThrowIfNull(product);
+        var movements = new List<StockMovement>();
+        if (Status == DocumentStatus.Posted)
+        {
+            AddMovements(product, movements);
+        }
+        return movements;
     }
 
     /// <inheritdoc />
