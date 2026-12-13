@@ -6,10 +6,10 @@
 /// </summary>
 public sealed class FifoValuation : IValuationMethod
 {
+    
+    /// <inheritdoc />
     public ValuationType Type => ValuationType.Fifo;
 
-    public void PrepareForIssue(IReadOnlyList<StockLot> lots)
-    {
-        // koszt schodzi z partii dokładnie tak jak został przyjęty.
-    }
+    /// <inheritdoc />
+    public void PrepareForIssue(IReadOnlyList<StockLot> lots){}
 }

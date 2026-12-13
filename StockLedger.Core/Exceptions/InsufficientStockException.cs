@@ -1,9 +1,7 @@
 ﻿namespace StockLedger.Core;
 
 
-/// <summary>
-/// Próba pobrania większego towaru niż dostępny
-/// </summary>
+/// <summary>Próba przekroczenia udźwigu lokalizacji (przy przyjęciu albo przesunięciu)</summary>
 public class InsufficientStockException : DomainException
 {
     
@@ -21,8 +19,10 @@ public class InsufficientStockException : DomainException
         Available = available;
     }
     
+    /// <summary>Towar, którego zabrakło</summary>
     public Product Product { get; }
+    /// <summary>Ilość, której żądano</summary>
     public Quantity Requested { get; }
+    /// <summary>Ilość, która była dostępna</summary>
     public Quantity Available { get; }
-    
 }

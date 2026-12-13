@@ -5,6 +5,9 @@
 /// </summary>
 public static class ValuationMethods
 {
+    /// <summary>Zwraca strategię wyceny dla podanej metody</summary>
+    /// <param name="type">Metoda wyceny towaru</param>
+    /// <exception cref="ArgumentOutOfRangeException">Gdy metoda jest nieznana</exception>
     public static IValuationMethod For(ValuationType type)
     {
         if (type == ValuationType.Fifo)
