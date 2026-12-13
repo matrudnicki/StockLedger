@@ -58,6 +58,7 @@ public class WarehouseService
                 ParseValuation(request.Valuation));
 
             _system.AddProduct(product);
+            _repository.Save(_system);
             return ProductMapper.ToDto(product);
         }
     }
@@ -97,6 +98,7 @@ public class WarehouseService
                 request.Email);
 
             _system.AddContractor(contractor);
+            _repository.Save(_system);
             return ContractorMapper.ToDto(contractor);
 
         }
@@ -165,6 +167,7 @@ public class WarehouseService
         {
             var zone = FindZone(_system.GetWarehouse(warehouseCode), zoneCode);
             var location = zone.AddLocation(request.Code, request.MaxLoadKg);
+            _repository.Save(_system);
             return WarehouseMapper.ToDto(location, _system.Stock);
         }
     }
@@ -213,5 +216,17 @@ public class WarehouseService
         }
 
         throw new EntityNotFoundException("Strefa", normalized);
+    }
+    private readonly IWarehouseRepository _repository;
+
+    /// <summary>Wczytuje dane z pliku albo, przy pierwszym uruchomieniu, tworzy dane demonstracyjne</summary>
+    public WarehouseService(IConfiguration configuration, IHostEnvironment environment)
+    {
+        var relativePath = configuration["Data:FilePath"] ?? "data/warehouse.json";
+        var filePath = Path.Combine(environment.ContentRootPath, relativePath);
+
+        _repository = new JsonWarehouseRepository(filePath);
+        _system = _repository.Load() ?? DemoData.Create();
+        _repository.Save(_system);
     }
 }
