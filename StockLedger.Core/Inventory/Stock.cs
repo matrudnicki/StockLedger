@@ -190,7 +190,14 @@ public class Stock
             throw new LocationCapacityException(location, currentLoad, additionalLoad);
         }
     }
-
+    /// <summary>
+    /// Przenosi towar z jednej lokalizacji do drugiej (przesunięcie MM).
+    /// Towar schodzi z partii w lokalizacji źródłowej (FIFO lub FEFO, przeterminowane pomijane),
+    /// a w docelowej powstają nowe partie z zachowaną datą przyjęcia, terminem ważności i kosztem.
+    /// </summary>
+    /// <exception cref="ArgumentException">Gdy lokalizacja źródłowa i docelowa to ta sama lokalizacja</exception>
+    /// <exception cref="InsufficientStockException">Gdy w lokalizacji źródłowej jest za mało towaru</exception>
+    /// <exception cref="LocationCapacityException">Gdy lokalizacja docelowa nie pomieści towaru</exception>
     public void Transfer(Product product, Quantity quantity, Location source, Location destination, DateOnly date)
     {
         ArgumentNullException.ThrowIfNull(product);

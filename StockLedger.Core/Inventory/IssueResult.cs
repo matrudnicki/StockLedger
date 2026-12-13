@@ -5,6 +5,9 @@
 /// </summary>
 public sealed class IssueResult
 {
+    /// <summary>Tworzy wynik wydania</summary>
+    /// <param name="product">Wydany towar</param>
+    /// <param name="parts">Fragmenty wydania, po jednym na partię</param>
     public IssueResult(Product product, IReadOnlyList<IssuedPart> parts)
     {
         ArgumentNullException.ThrowIfNull(parts);
@@ -13,7 +16,9 @@ public sealed class IssueResult
         Parts = parts;
     }
 
+    /// <summary>Wydany towar</summary>
     public Product Product { get; }
+    /// <summary>Fragmenty wydania: z której partii, ile i za ile (podstawa listy kompletacyjnej)</summary>
     public IReadOnlyList<IssuedPart> Parts { get; }
     
     /// <summary>

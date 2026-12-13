@@ -6,9 +6,23 @@ public class Product
 {
     private string _name =  string.Empty;
     private Money _listPrice;
+public class Product
+{
+    private string _name =  string.Empty;
+    private Money _listPrice;
     private string _category = "Ogólne";
     private decimal _minStock;
 
+    /// <summary>Tworzy towar</summary>
+    /// <param name="sku">Kod towaru, zapisywany wielkimi literami</param>
+    /// <param name="name">Nazwa, niepusta</param>
+    /// <param name="unit">Jednostka miary</param>
+    /// <param name="unitWeightKg">Waga jednej jednostki w kg, większa od zera</param>
+    /// <param name="listPrice">Cena katalogowa, nieujemna</param>
+    /// <param name="tracksExpiry">Czy partie wymagają terminu ważności</param>
+    /// <param name="valuation">Metoda wyceny (domyślnie FIFO)</param>
+    /// <exception cref="ArgumentException">Gdy SKU albo nazwa jest pusta</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Gdy waga jest niedodatnia albo cena ujemna</exception>
     public Product(string sku, string name, Unit unit, decimal unitWeightKg, Money listPrice, bool tracksExpiry = false,
         ValuationType valuation = ValuationType.Fifo)
     {
