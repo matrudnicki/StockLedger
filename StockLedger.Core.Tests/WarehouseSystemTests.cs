@@ -167,4 +167,64 @@ public class WarehouseSystemTests
         Assert.NotNull(document.Number);
         Assert.Equal(new Quantity(10m, Unit.Kilogram), system.Stock.GetQuantity(product));
     }
+        [Fact]
+    public void FindProducts_FiltersBySearchAndCategory()
+    {
+        var system = new WarehouseSystem();
+        system.AddProduct(CreateProduct("SLOD")).Category = "Surowce";
+        system.AddProduct(CreateProduct("CHMIEL")).Category = "Surowce";
+        system.AddProduct(CreateProduct("MLEKO")).Category = "Nabiał";
+
+        Assert.Equal(2, system.FindProducts(null, "surowce", false).Count);
+        Assert.Equal("CHMIEL", Assert.Single(system.FindProducts("chm", null, false)).Sku);
+        Assert.Equal("MLEKO", Assert.Single(system.FindProducts("towar", "Nabiał", false)).Sku);
+        Assert.Equal(3, system.FindProducts("", "", false).Count);
+    }
+
+    [Fact]
+    public void FindProducts_SkipsInactiveUnlessAsked()
+    {
+        var system = new WarehouseSystem();
+        system.AddProduct(CreateProduct("SLOD"));
+        system.AddProduct(CreateProduct("CHMIEL")).Deactivate();
+
+        Assert.Single(system.FindProducts(null, null, false));
+        Assert.Equal(2, system.FindProducts(null, null, true).Count);
+    }
+
+    [Fact]
+    public void RemoveProduct_WithoutHistory_Removes()
+    {
+        var system = new WarehouseSystem();
+        system.AddProduct(CreateProduct("SLOD"));
+
+        system.RemoveProduct("slod");
+
+        Assert.Empty(system.Products);
+    }
+
+    [Fact]
+    public void RemoveProduct_UsedInDocument_ThrowsAndKeepsProduct()
+    {
+        var system = new WarehouseSystem();
+        var product = system.AddProduct(CreateProduct());
+        var location = system.AddWarehouse("MAG1", "Główny").AddZone("A", "Suche").AddLocation("A-01", 1000m);
+        system.AddContractor(new Contractor("Dostawca", ContractorType.Supplier, "1234563218"));
+        var document = system.CreateReceipt(new DateOnly(2026, 12, 10), "1234563218");
+        document.AddLine(DocumentLine.ForReceipt(product, new Quantity(1m, Unit.Kilogram), new Money(4m), location));
+
+        Assert.Throws<DomainException>(() => system.RemoveProduct("SLOD"));
+        Assert.Single(system.Products);
+    }
+
+    [Fact]
+    public void RemoveProduct_WithStock_Throws()
+    {
+        var system = new WarehouseSystem();
+        var product = system.AddProduct(CreateProduct());
+        var location = system.AddWarehouse("MAG1", "Główny").AddZone("A", "Suche").AddLocation("A-01", 1000m);
+        system.Stock.Receive(product, location, new Quantity(1m, Unit.Kilogram), new Money(4m), new DateOnly(2026, 12, 10));
+
+        Assert.Throws<DomainException>(() => system.RemoveProduct("SLOD"));
+    }
 }
