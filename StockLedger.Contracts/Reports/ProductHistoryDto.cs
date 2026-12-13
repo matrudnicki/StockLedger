@@ -1,6 +1,4 @@
-﻿using StockLedger.Contracts.StockLot;
-
-namespace StockLedger.Contracts;
+﻿namespace StockLedger.Contracts;
 
 public class ProductHistoryDto
 {
