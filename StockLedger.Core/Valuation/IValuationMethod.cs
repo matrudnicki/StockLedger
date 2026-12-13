@@ -6,6 +6,7 @@
 /// </summary>
 public interface IValuationMethod
 {
+    /// <summary>Która metoda wyceny to jest</summary>
     ValuationType Type { get; }
     
     /// <summary>

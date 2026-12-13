@@ -1,5 +1,5 @@
 ﻿namespace StockLedger.Core;
-
+/// <summary>Próba przekroczenia udźwigu lokalizacji (przy przyjęciu albo przesunięciu)</summary>
 public class LocationCapacityException : DomainException
 {
     /// <summary>

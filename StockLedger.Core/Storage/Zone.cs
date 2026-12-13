@@ -29,7 +29,7 @@ public class Zone
         
     /// <summary>Dodaje lokalizacje do strefy</summary>
     /// <param name="code">kod lokalizacji, unikalny w strefie</param>
-    /// <param name="name">Maksymalne obciążenie w kg, większe od zera</param>
+    /// <param name="maxLoadKg">Maksymalne obciążenie w kg, większe od zera</param>
     /// <exception cref="DuplicateCodeException">Gdy lokalizacja o takim kodzie istnieje</exception>
     public Location AddLocation(string code, decimal maxLoadKg)
     {

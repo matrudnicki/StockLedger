@@ -1,5 +1,6 @@
 ﻿namespace StockLedger.Core;
 
+/// <summary>Jednostka miary towaru</summary>
 public enum Unit
 {
     /// <summary>Sztuka.</summary>
