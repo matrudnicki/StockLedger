@@ -524,4 +524,75 @@ public class StockTests
 
         Assert.Empty(stock.Lots);
     }
+    [Fact]
+    public void GetOccupancyPercent_ReturnsLoadAsPercentOfCapacity()
+    {
+        var stock = new Stock();
+        var location = CreateLocation(maxLoadKg: 200m);
+
+        Assert.Equal(0m, stock.GetOccupancyPercent(location));
+
+        stock.Receive(CreateProduct(), location, Kg(50m), new Money(10m), Today);
+
+        Assert.Equal(25m, stock.GetOccupancyPercent(location));
+    }
+
+    [Fact]
+    public void GetOccupancyPercent_RoundsToOneDecimal()
+    {
+        var stock = new Stock();
+        var location = CreateLocation(maxLoadKg: 300m);
+        stock.Receive(CreateProduct(), location, Kg(100m), new Money(10m), Today);
+
+        Assert.Equal(33.3m, stock.GetOccupancyPercent(location));
+    }
+
+    [Fact]
+    public void GetTotalValue_SumsAllLots()
+    {
+        var stock = new Stock();
+        var zone = CreateZone();
+        stock.Receive(CreateProduct("SLOD"), zone.AddLocation("A-01", 1000m), Kg(10m), new Money(40m), Today);
+        stock.Receive(CreateProduct("CHMIEL"), zone.AddLocation("A-02", 1000m), Kg(5m), new Money(60m), Today);
+
+        Assert.Equal(new Money(100m), stock.GetTotalValue());
+    }
+
+    [Fact]
+    public void GetExpiringLots_ReturnsLotsInWindowIncludingExpired_SortedByExpiry()
+    {
+        var stock = new Stock();
+        var milk = new Product("MLEKO", "Mleko", Unit.Kilogram, 1m, new Money(3m), tracksExpiry: true);
+        var location = CreateLocation();
+        var expired = stock.Receive(milk, location, Kg(1m), new Money(3m), Today.AddDays(-10), Today.AddDays(-1));
+        var soon = stock.Receive(milk, location, Kg(1m), new Money(3m), Today, Today.AddDays(3));
+        stock.Receive(milk, location, Kg(1m), new Money(3m), Today, Today.AddDays(30));
+        stock.Receive(CreateProduct(), location, Kg(1m), new Money(3m), Today);
+
+        var result = stock.GetExpiringLots(Today, 7);
+
+        Assert.Equal(2, result.Count);
+        Assert.Same(expired, result[0]);
+        Assert.Same(soon, result[1]);
+    }
+
+    [Fact]
+    public void GetExpiringLots_NegativeDays_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Stock().GetExpiringLots(Today, -1));
+    }
+
+    [Fact]
+    public void DaysToExpiry_CountsDaysAndIsNullWithoutExpiry()
+    {
+        var stock = new Stock();
+        var milk = new Product("MLEKO", "Mleko", Unit.Kilogram, 1m, new Money(3m), tracksExpiry: true);
+        var location = CreateLocation();
+        var lot = stock.Receive(milk, location, Kg(1m), new Money(3m), Today, Today.AddDays(5));
+        var plain = stock.Receive(CreateProduct(), location, Kg(1m), new Money(3m), Today);
+
+        Assert.Equal(5, lot.DaysToExpiry(Today));
+        Assert.Equal(-2, lot.DaysToExpiry(Today.AddDays(7)));
+        Assert.Null(plain.DaysToExpiry(Today));
+    }
 }

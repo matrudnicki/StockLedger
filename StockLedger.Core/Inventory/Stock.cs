@@ -72,6 +72,52 @@ public class Stock
     {
         return _lots.Where(lot => lot.Location == location).Sum(lot => lot.LoadKg);
     }
+    
+    /// <summary>Zajętość lokalizacji w procentach (0 do 100), zaokrąglona do jednego miejsca po przecinku</summary>
+    public decimal GetOccupancyPercent(Location location)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+
+        return Math.Round(GetLoadKg(location) / location.MaxLoadKg * 100, 1);
+    }
+
+    /// <summary>Łączna wartość wszystkich partii w magazynie</summary>
+    public Money GetTotalValue()
+    {
+        var total = Money.Zero;
+        foreach (var lot in _lots)
+        {
+            total += lot.RemainingValue;
+        }
+        return total;
+    }
+
+    /// <summary>
+    /// Partie z terminem ważności nie późniejszym niż asOf + days, także już przeterminowane.
+    /// Posortowane od najkrótszego terminu
+    /// </summary>
+    /// <param name="asOf">Dzień, na który sprawdzamy</param>
+    /// <param name="days">Ile dni naprzód patrzymy</param>
+    /// <exception cref="ArgumentOutOfRangeException">Gdy liczba dni jest ujemna</exception>
+    public IReadOnlyList<StockLot> GetExpiringLots(DateOnly asOf, int days)
+    {
+        if (days < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(days), days, "Liczba dni nie może być ujemna.");
+        }
+
+        var limit = asOf.AddDays(days);
+        var result = new List<StockLot>();
+        foreach (var lot in _lots)
+        {
+            if (lot.ExpiryDate is not null && lot.ExpiryDate <= limit)
+            {
+                result.Add(lot);
+            }
+        }
+
+        return result.OrderBy(lot => lot.ExpiryDate).ToList();
+    }
 
     /// <summary>
     /// Wydaje towar z magazynu. Zwykłe produkty FIFO, produkty z terminem ważności FEFO.
