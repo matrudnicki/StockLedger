@@ -20,7 +20,7 @@ public abstract class Document
     }
 
     /// <summary>Identyfikator nadany od razu, bo roboczy dokument nie ma jeszcze numeru</summary>
-    public Guid Id { get; }
+    public Guid Id { get; private set; }
     /// <summary>Numer, np. PZ/2026/0001. Null do czasu zaksięgowania</summary>
     public string? Number { get; private set; }
     /// <summary>Data dokumentu</summary>
@@ -113,6 +113,19 @@ public abstract class Document
             AddMovements(product, movements);
         }
         return movements;
+    }
+    /// <summary>Przywraca identyfikator zapisany w pliku (używane tylko przy odczycie danych)</summary>
+    internal void RestoreId(Guid id)
+    {
+        Id = id;
+    }
+    /// <summary>Przywraca numer zapisany w pliku (używane tylko przy odczycie danych)</summary>
+    internal void RestoreNumber(string? number)
+    {
+        if (number is not null)
+        {
+            Number = number;
+        }
     }
 
     /// <inheritdoc />
