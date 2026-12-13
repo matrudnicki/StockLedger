@@ -6,10 +6,6 @@ public class Product
 {
     private string _name =  string.Empty;
     private Money _listPrice;
-public class Product
-{
-    private string _name =  string.Empty;
-    private Money _listPrice;
     private string _category = "Ogólne";
     private decimal _minStock;
 
