@@ -13,7 +13,6 @@ public static class WarehouseMapper
     /// </summary>
     /// <param name="warehouse">Magazyn z modelu</param>
     /// <param name="stock">Stan magazynu, potrzebny do policzenia obciążenia lokalizacji</param>
-    /// <returns></returns>
     public static WarehouseDto ToDto(Warehouse warehouse, Stock stock)
     {
         var dto = new WarehouseDto
@@ -50,6 +49,9 @@ public static class WarehouseMapper
     }
 
 
+    /// <summary>
+    /// Tworzy DTO lokalizacji z obciążeniem i zajętością w procentach
+    /// </summary>
     public static LocationDto ToDto(Location location, Stock stock)
     {
         var loadKg = stock.GetLoadKg(location);
