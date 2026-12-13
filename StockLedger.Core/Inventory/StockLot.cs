@@ -75,6 +75,18 @@ public class StockLot
     /// <summary>Czy partia jest przeterminowana w podanym dniu.</summary>
     /// <param name="date">Dzień, na który sprawdzamy.</param>
     public bool IsExpiredOn(DateOnly date) => ExpiryDate is not null && ExpiryDate < date;
+    
+    /// <summary>Ile dni zostało do terminu ważności w podanym dniu (liczba ujemna = po terminie), null gdy partia nie ma terminu</summary>
+    /// <param name="date">Dzień, od którego liczymy</param>
+    public int? DaysToExpiry(DateOnly date)
+    {
+        if (ExpiryDate is null)
+        {
+            return null;
+        }
+
+        return ExpiryDate.Value.DayNumber - date.DayNumber;
+    }
 
     /// <summary>Pobiera ilość z partii i zwraca jej koszt.</summary>
     /// <param name="quantity">Pobierana ilość, większa od zera.</param>

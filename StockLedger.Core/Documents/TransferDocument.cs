@@ -30,4 +30,16 @@ public class TransferDocument : Document
             stock.Transfer(line.Product, line.Quantity, line.SourceLocation!, line.Location!, Date);
         }
     }
+    /// <inheritdoc />
+    protected override void AddMovements(Product product, List<StockMovement> movements)
+    {
+        foreach (var line in Lines)
+        {
+            if (line.Product.Sku == product.Sku)
+            {
+                movements.Add(new StockMovement(this, MovementType.Transfer, line.Product,
+                    line.Quantity, Money.Zero, line.SourceLocation, line.Location));
+            }
+        }
+    }
 }

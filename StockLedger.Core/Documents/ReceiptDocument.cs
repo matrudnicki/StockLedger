@@ -65,4 +65,16 @@ public class ReceiptDocument : Document
             stock.Receive(line.Product, line.Location!, line.Quantity, line.Value, Date, line.ExpiryDate);
         }
     }
+    /// <inheritdoc />
+    protected override void AddMovements(Product product, List<StockMovement> movements)
+    {
+        foreach (var line in Lines)
+        {
+            if (line.Product.Sku == product.Sku)
+            {
+                movements.Add(new StockMovement(this, MovementType.Receipt, line.Product,
+                    line.Quantity, line.Value, null, line.Location));
+            }
+        }
+    }
 }

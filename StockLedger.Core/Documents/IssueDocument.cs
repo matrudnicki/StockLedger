@@ -60,4 +60,25 @@ public class IssueDocument : Document
         // Zapisujemy wyniki dopiero wtedy, gdy udały się wszystkie linie.
         _results = results;
     }
+    /// <inheritdoc />
+    protected override void AddMovements(Product product, List<StockMovement> movements)
+    {
+        foreach (var result in _results)
+        {
+            if (result.Product.Sku == product.Sku)
+            {
+                AddPartMovements(result, movements);
+            }
+        }
+    }
+
+    private void AddPartMovements(IssueResult result, List<StockMovement> movements)
+    {
+        // Jeden ruch na każdą partię, z której zdjęto towar: kartoteka pokazuje dokładnie skąd i za ile.
+        foreach (var part in result.Parts)
+        {
+            movements.Add(new StockMovement(this, MovementType.Issue, result.Product,
+                part.Quantity, part.Cost, part.Lot.Location, null));
+        }
+    }
 }

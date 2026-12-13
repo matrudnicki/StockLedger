@@ -10,6 +10,7 @@ public class WarehouseSystem
     private readonly List<Warehouse> _warehouses = new();
     private readonly List<Contractor> _contractors = new();
     private readonly List<Document> _documents = new();
+    private readonly List<Document> _postedDocuments = new();
 
     /// <summary>Stan magazynowy (partie towarów)</summary>
     public Stock Stock { get; } = new Stock();
@@ -25,6 +26,8 @@ public class WarehouseSystem
     
     /// <summary>Wszystkie dokumenty: robocze, zaksięgowane i anulowane</summary>
     public IReadOnlyList<Document> Documents => _documents;
+    /// <summary>Zaksięgowane dokumenty w kolejności księgowania</summary>
+    public IReadOnlyList<Document> PostedDocuments => _postedDocuments;
 
     /// <summary>Dodaje towar do katalogu</summary>
     /// <exception cref="DuplicateCodeException">Gdy towar o takim SKU już istnieje</exception>
@@ -276,6 +279,58 @@ public class WarehouseSystem
     {
         var document = GetDocument(id);
         document.Post(Stock);
+        _postedDocuments.Add(document);
         return document;
+    }
+    /// <summary>
+    /// Kartoteka towaru: ruchy z dokumentów zaksięgowanych przez PostDocument,
+    /// w kolejności księgowania, ze stanem po każdym ruchu
+    /// </summary>
+    /// <exception cref="EntityNotFoundException">Gdy takiego towaru nie ma</exception>
+    public IReadOnlyList<StockMovement> GetProductHistory(string sku)
+    {
+        var product = GetProduct(sku);
+        var history = new List<StockMovement>();
+        var balance = Quantity.Zero(product.Unit);
+
+        foreach (var document in _postedDocuments)
+        {
+            foreach (var movement in document.GetMovements(product))
+            {
+                balance = movement.ApplyTo(balance);
+                movement.BalanceAfter = balance;
+                history.Add(movement);
+            }
+        }
+
+        return history;
+    }
+    /// <summary>Aktywne towary z ustawionym minimum, których stan spadł poniżej minimum</summary>
+    public IReadOnlyList<Product> GetLowStockProducts()
+    {
+        var result = new List<Product>();
+        foreach (var product in _products)
+        {
+            if (product.IsActive && product.MinStock > 0 && Stock.GetQuantity(product).Value < product.MinStock)
+            {
+                result.Add(product);
+            }
+        }
+        return result;
+    }
+    /// <summary>Obroty każdego towaru w okresie od from do to (włącznie)</summary>
+    /// <exception cref="ArgumentException">Gdy początek okresu jest późniejszy niż koniec</exception>
+    public IReadOnlyList<TurnoverItem> GetTurnover(DateOnly from, DateOnly to)
+    {
+        if (from > to)
+        {
+            throw new ArgumentException("Początek okresu nie może być późniejszy niż koniec.", nameof(from));
+        }
+        var result = new List<TurnoverItem>();
+        foreach (var product in _products)
+        {
+            result.Add(TurnoverItem.FromHistory(product, GetProductHistory(product.Sku), from, to));
+        }
+        return result;
     }
 }
