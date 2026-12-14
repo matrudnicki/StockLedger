@@ -422,4 +422,9 @@ public class WarehouseSystem
         PostDocument(document.Id);
         return document;
     }
+    /// <summary>Dodaje inwentaryzację odtworzoną z pliku danych</summary>
+    internal void AddRestoredStocktake(Stocktake stocktake)
+    {
+        _stocktakes.Add(stocktake);
+    }
 }
