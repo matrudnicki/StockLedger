@@ -82,7 +82,15 @@ public class DocumentLine
     {
         return new DocumentLine(product, quantity, Money.Zero, null, null, null);
     }
-
+    /// <summary>Tworzy linię rozchodu wewnętrznego (RW): zdjęcie towaru z konkretnej lokalizacji</summary>
+    /// <param name="product">Zdejmowany towar</param>
+    /// <param name="quantity">Ilość, większa od zera</param>
+    /// <param name="location">Lokalizacja, z której zdejmujemy towar</param>
+    public static DocumentLine ForWriteOff(Product product, Quantity quantity, Location? location)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+        return new DocumentLine(product, quantity, Money.Zero, null, location, null);
+    }
     /// <summary>Tworzy linię przesunięcia (MM)</summary>
     /// <param name="product">Przenoszony towar</param>
     /// <param name="quantity">Ilość, większa od zera</param>

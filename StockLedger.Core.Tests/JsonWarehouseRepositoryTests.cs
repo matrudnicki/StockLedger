@@ -138,4 +138,35 @@ public class JsonWarehouseRepositoryTests
             File.Delete(path);
         }
     }
+    [Fact]
+    public void SaveThenLoad_RestoresStocktakesAndAdjustmentDocuments()
+    {
+        var system = CreateSampleSystem();
+
+        var approved = system.StartStocktake(Today, "MAG1", "MAG1/A/A-01");
+        for (var i = 0; i < approved.Lines.Count; i++)
+        {
+            var line = approved.Lines[i];
+            var counted = line.Product.Sku == "SLOD" ? Kg(6m) : line.BookQuantity;
+            approved.SetCountedQuantity(i, counted);
+        }
+        system.ApproveStocktake(approved.Id);
+
+        var open = system.StartStocktake(Today, "MAG1", null);
+        open.SetCountedQuantity(0, open.Lines[0].BookQuantity);
+
+        var loaded = SaveAndLoad(system);
+
+        var restoredApproved = loaded.GetStocktake(approved.Id);
+        Assert.Equal(StocktakeStatus.Approved, restoredApproved.Status);
+        Assert.Equal(approved.AdjustmentDocuments[0].Number,
+            Assert.Single(restoredApproved.AdjustmentDocuments).Number);
+        Assert.Equal(Kg(6m), loaded.Stock.GetQuantity(loaded.GetProduct("SLOD")));
+
+        var restoredOpen = loaded.GetStocktake(open.Id);
+        Assert.Equal(StocktakeStatus.Open, restoredOpen.Status);
+        Assert.Equal(open.Lines.Count, restoredOpen.Lines.Count);
+        Assert.True(restoredOpen.Lines[0].IsCounted);
+        Assert.False(restoredOpen.Lines[1].IsCounted);
+    }
 }

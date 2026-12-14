@@ -11,6 +11,7 @@ public class WarehouseSystem
     private readonly List<Contractor> _contractors = new();
     private readonly List<Document> _documents = new();
     private readonly List<Document> _postedDocuments = new();
+    private readonly List<Stocktake> _stocktakes = new();
 
     /// <summary>Stan magazynowy (partie towarów)</summary>
     public Stock Stock { get; } = new Stock();
@@ -28,6 +29,8 @@ public class WarehouseSystem
     public IReadOnlyList<Document> Documents => _documents;
     /// <summary>Zaksięgowane dokumenty w kolejności księgowania</summary>
     public IReadOnlyList<Document> PostedDocuments => _postedDocuments;
+    /// <summary>Wszystkie inwentaryzacje</summary>
+    public IReadOnlyList<Stocktake> Stocktakes => _stocktakes;
 
     /// <summary>Dodaje towar do katalogu</summary>
     /// <exception cref="DuplicateCodeException">Gdy towar o takim SKU już istnieje</exception>
@@ -332,5 +335,96 @@ public class WarehouseSystem
             result.Add(TurnoverItem.FromHistory(product, GetProductHistory(product.Sku), from, to));
         }
         return result;
+    }
+    /// <summary>Rozpoczyna inwentaryzację magazynu albo jednej jego lokalizacji (gdy locationCode nie jest puste)</summary>
+    /// <exception cref="EntityNotFoundException">Gdy nie ma takiego magazynu albo lokalizacji</exception>
+    /// <exception cref="ArgumentException">Gdy lokalizacja należy do innego magazynu</exception>
+    public Stocktake StartStocktake(DateOnly date, string warehouseCode, string? locationCode)
+    {
+        var warehouse = GetWarehouse(warehouseCode);
+
+        Location? location = null;
+        if (!string.IsNullOrWhiteSpace(locationCode))
+        {
+            location = GetLocation(locationCode);
+            if (location.Zone.Warehouse != warehouse)
+            {
+                throw new ArgumentException(
+                    $"Lokalizacja {location.FullCode} nie należy do magazynu {warehouse.Code}.", nameof(locationCode));
+            }
+        }
+
+        var stocktake = Stocktake.Start(Stock, date, warehouse, location);
+        _stocktakes.Add(stocktake);
+        return stocktake;
+    }
+    /// <summary>Zwraca inwentaryzację o podanym identyfikatorze</summary>
+    /// <exception cref="EntityNotFoundException">Gdy takiej inwentaryzacji nie ma</exception>
+    public Stocktake GetStocktake(Guid id)
+    {
+        foreach (var stocktake in _stocktakes)
+        {
+            if (stocktake.Id == id)
+            {
+                return stocktake;
+            }
+        }
+
+        throw new EntityNotFoundException("Inwentaryzacja", id.ToString());
+    }
+    /// <summary>Zatwierdza inwentaryzację: niedobory zdejmuje dokumentem RW, nadwyżki przyjmuje dokumentem PW</summary>
+    /// <exception cref="DomainException">Gdy nie wszystko policzono albo stan zmienił się od rozpoczęcia</exception>
+    /// <exception cref="LocationCapacityException">Gdy nadwyżki nie zmieszczą się w lokalizacji</exception>
+    public Stocktake ApproveStocktake(Guid id)
+    {
+        var stocktake = GetStocktake(id);
+        stocktake.CheckCanApprove(Stock);
+
+        var adjustments = new List<Document>();
+
+        // Najpierw RW: zwalnia miejsce, zanim PW doda nadwyżki.
+        var shortages = stocktake.CreateShortageLines();
+        if (shortages.Count > 0)
+        {
+            adjustments.Add(PostAdjustment(CreateInternalIssue(stocktake.Date), shortages));
+        }
+
+        var surpluses = stocktake.CreateSurplusLines();
+        if (surpluses.Count > 0)
+        {
+            adjustments.Add(PostAdjustment(CreateInternalReceipt(stocktake.Date), surpluses));
+        }
+
+        stocktake.MarkApproved(adjustments);
+        return stocktake;
+    }
+    /// <summary>Tworzy roboczy dokument PW (tylko z inwentaryzacji i przy odczycie danych)</summary>
+    internal InternalReceiptDocument CreateInternalReceipt(DateOnly date)
+    {
+        var document = new InternalReceiptDocument(date);
+        _documents.Add(document);
+        return document;
+    }
+    /// <summary>Tworzy roboczy dokument RW (tylko z inwentaryzacji i przy odczycie danych)</summary>
+    internal InternalIssueDocument CreateInternalIssue(DateOnly date)
+    {
+        var document = new InternalIssueDocument(date);
+        _documents.Add(document);
+        return document;
+    }
+    private Document PostAdjustment(Document document, List<DocumentLine> lines)
+    {
+        foreach (var line in lines)
+        {
+            document.AddLine(line);
+        }
+
+        PostDocument(document.Id);
+        return document;
+    }
+    /// <summary>Dodaje inwentaryzację odtworzoną z pliku danych</summary>
+    internal void AddRestoredStocktake(Stocktake stocktake)
+    {
+        _stocktakes.Add(stocktake);
     }
 }

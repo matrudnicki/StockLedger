@@ -33,6 +33,11 @@ internal static class WarehouseDataMapper
             data.PostingOrder.Add(document.Id);
         }
 
+        foreach (var stocktake in system.Stocktakes)
+        {
+            data.Stocktakes.Add(ToData(stocktake));
+        }
+
         return data;
     }
     /// <summary>
@@ -66,6 +71,11 @@ internal static class WarehouseDataMapper
         PostInOriginalOrder(system, data);
         CancelCancelledDocuments(system, data);
 
+        foreach (var stocktake in data.Stocktakes)
+        {
+            AddStocktake(system, stocktake);
+        }
+        
         // Na końcu, bo PZ nie przyjmuje wycofanych towarów, a w historii mogły zostać przyjęte przed wycofaniem.
         DeactivateInactiveProducts(system, data);
 
@@ -188,24 +198,35 @@ internal static class WarehouseDataMapper
             return system.CreateTransfer(data.Date);
         }
 
+        if (data.Type == "PW")
+        {
+            return system.CreateInternalReceipt(data.Date);
+        }
+
+        if (data.Type == "RW")
+        {
+            return system.CreateInternalIssue(data.Date);
+        }
+
         throw new InvalidDataException($"Nieznany rodzaj dokumentu w pliku danych: {data.Type}.");
     }
     private static DocumentLine CreateLine(WarehouseSystem system, Document document, DocumentLineData data)
     {
         var product = system.GetProduct(data.Sku);
         var quantity = new Quantity(data.Quantity, product.Unit);
-
-        if (document.Prefix == "PZ")
+        if (document.Prefix == "PZ" || document.Prefix == "PW")
         {
             var location = system.GetLocation(data.LocationCode ?? string.Empty);
             return DocumentLine.ForReceipt(product, quantity, new Money(data.UnitPrice), location, data.ExpiryDate);
         }
-
         if (document.Prefix == "WZ")
         {
             return DocumentLine.ForIssue(product, quantity);
         }
-
+        if (document.Prefix == "RW")
+        {
+            return DocumentLine.ForWriteOff(product, quantity, system.GetLocation(data.SourceLocationCode ?? string.Empty));
+        }
         var source = system.GetLocation(data.SourceLocationCode ?? string.Empty);
         var destination = system.GetLocation(data.LocationCode ?? string.Empty);
         return DocumentLine.ForTransfer(product, quantity, source, destination);
@@ -248,6 +269,90 @@ internal static class WarehouseDataMapper
             {
                 system.GetProduct(product.Sku).Deactivate();
             }
+        }
+    }
+    private static StocktakeData ToData(Stocktake stocktake)
+    {
+        var data = new StocktakeData
+        {
+            Id = stocktake.Id,
+            Date = stocktake.Date,
+            Status = stocktake.Status,
+            WarehouseCode = stocktake.Warehouse.Code,
+            LocationCode = stocktake.Location?.FullCode
+        };
+
+        foreach (var line in stocktake.Lines)
+        {
+            data.Lines.Add(new StocktakeLineData
+            {
+                Sku = line.Product.Sku,
+                LocationCode = line.Location.FullCode,
+                BookQuantity = line.BookQuantity.Value,
+                UnitCost = line.UnitCost.Amount,
+                ExpiryDate = line.ExpiryDate,
+                CountedQuantity = line.CountedQuantity?.Value
+            });
+        }
+
+        foreach (var document in stocktake.AdjustmentDocuments)
+        {
+            data.AdjustmentDocumentIds.Add(document.Id);
+        }
+
+        return data;
+    }
+
+    private static void AddStocktake(WarehouseSystem system, StocktakeData data)
+    {
+        var lines = new List<StocktakeLine>();
+        foreach (var lineData in data.Lines)
+        {
+            lines.Add(CreateStocktakeLine(system, lineData));
+        }
+
+        Location? location = null;
+        if (data.LocationCode is not null)
+        {
+            location = system.GetLocation(data.LocationCode);
+        }
+
+        var stocktake = new Stocktake(data.Date, system.GetWarehouse(data.WarehouseCode), location, lines);
+        stocktake.RestoreId(data.Id);
+        system.AddRestoredStocktake(stocktake);
+
+        RestoreStocktakeStatus(system, stocktake, data);
+    }
+
+    private static StocktakeLine CreateStocktakeLine(WarehouseSystem system, StocktakeLineData data)
+    {
+        var product = system.GetProduct(data.Sku);
+        var line = new StocktakeLine(product, system.GetLocation(data.LocationCode),
+            new Quantity(data.BookQuantity, product.Unit), new Money(data.UnitCost), data.ExpiryDate);
+
+        if (data.CountedQuantity is not null)
+        {
+            line.SetCountedQuantity(new Quantity(data.CountedQuantity.Value, product.Unit));
+        }
+
+        return line;
+    }
+
+    private static void RestoreStocktakeStatus(WarehouseSystem system, Stocktake stocktake, StocktakeData data)
+    {
+        if (data.Status == StocktakeStatus.Approved)
+        {
+            var adjustments = new List<Document>();
+            foreach (var id in data.AdjustmentDocumentIds)
+            {
+                adjustments.Add(system.GetDocument(id));
+            }
+            stocktake.MarkApproved(adjustments);
+        }
+
+        if (data.Status == StocktakeStatus.Cancelled)
+        {
+            stocktake.Cancel();
         }
     }
 }

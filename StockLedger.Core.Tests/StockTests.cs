@@ -595,4 +595,48 @@ public class StockTests
         Assert.Equal(-2, lot.DaysToExpiry(Today.AddDays(7)));
         Assert.Null(plain.DaysToExpiry(Today));
     }
+    [Fact]
+    public void GetQuantityAt_CountsOnlyGivenLocation()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var zone = CreateZone();
+        var first = zone.AddLocation("A-01", 1000m);
+        var second = zone.AddLocation("A-02", 1000m);
+        stock.Receive(product, first, Kg(10m), new Money(40m), Today);
+        stock.Receive(product, second, Kg(5m), new Money(30m), Today);
+
+        Assert.Equal(Kg(10m), stock.GetQuantityAt(product, first));
+        Assert.Equal(new Money(30m), stock.GetValueAt(product, second));
+    }
+
+    [Fact]
+    public void WriteOff_TakesExpiredLotFirst()
+    {
+        var stock = new Stock();
+        var milk = new Product("MLEKO", "Mleko", Unit.Kilogram, 1m, new Money(3m), tracksExpiry: true);
+        var location = CreateLocation();
+        var expired = stock.Receive(milk, location, Kg(2m), new Money(6m), Today.AddDays(-10), Today.AddDays(-1));
+        stock.Receive(milk, location, Kg(5m), new Money(15m), Today, Today.AddDays(10));
+
+        var result = stock.WriteOff(milk, Kg(2m), location);
+
+        Assert.Same(expired, Assert.Single(result.Parts).Lot);
+        Assert.Equal(Kg(5m), stock.GetQuantity(milk));
+    }
+
+    [Fact]
+    public void WriteOff_MoreThanInLocation_ThrowsAndChangesNothing()
+    {
+        var stock = new Stock();
+        var product = CreateProduct();
+        var zone = CreateZone();
+        var first = zone.AddLocation("A-01", 1000m);
+        var second = zone.AddLocation("A-02", 1000m);
+        stock.Receive(product, first, Kg(5m), new Money(20m), Today);
+        stock.Receive(product, second, Kg(5m), new Money(20m), Today);
+
+        Assert.Throws<InsufficientStockException>(() => stock.WriteOff(product, Kg(6m), first));
+        Assert.Equal(Kg(10m), stock.GetQuantity(product));
+    }
 }
