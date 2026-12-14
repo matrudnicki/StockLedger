@@ -274,6 +274,69 @@ public class Stock
         }
         _lots.RemoveAll(lot => lot.IsEmpty);
     }
+       /// <summary>Ilość towaru leżąca w podanej lokalizacji (także w przeterminowanych partiach)</summary>
+    public Quantity GetQuantityAt(Product product, Location location)
+    {
+        ArgumentNullException.ThrowIfNull(product);
+        ArgumentNullException.ThrowIfNull(location);
+
+        var total = Quantity.Zero(product.Unit);
+        foreach (var lot in GetLotsAt(location, LotsOf(product)))
+        {
+            total += lot.RemainingQuantity;
+        }
+        return total;
+    }
+
+    /// <summary>Wartość towaru leżącego w podanej lokalizacji</summary>
+    public Money GetValueAt(Product product, Location location)
+    {
+        ArgumentNullException.ThrowIfNull(product);
+        ArgumentNullException.ThrowIfNull(location);
+
+        var total = Money.Zero;
+        foreach (var lot in GetLotsAt(location, LotsOf(product)))
+        {
+            total += lot.RemainingValue;
+        }
+        return total;
+    }
+
+    /// <summary>
+    /// Zdejmuje towar z partii w jednej lokalizacji (rozchód wewnętrzny RW), także z przeterminowanych.
+    /// Najpierw partie z najkrótszym terminem, potem najstarsze
+    /// </summary>
+    /// <exception cref="InsufficientStockException">Gdy w lokalizacji jest za mało towaru</exception>
+    public IssueResult WriteOff(Product product, Quantity quantity, Location location)
+    {
+        ArgumentNullException.ThrowIfNull(product);
+        ArgumentNullException.ThrowIfNull(location);
+
+        if (quantity.Value <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Zdejmowana ilość musi być dodatnia.");
+        }
+
+        var candidates = GetLotsAt(location, GetWriteOffOrder(product));
+
+        // Najpierw sprawdzamy, potem zmieniamy.
+        CheckAvailable(product, quantity, candidates);
+        ValuationMethods.For(product.Valuation).PrepareForIssue(LotsOf(product));
+
+        var parts = TakeFromLots(quantity, candidates);
+        _lots.RemoveAll(lot => lot.IsEmpty);
+
+        return new IssueResult(product, parts);
+    }
+
+    /// <summary>Kolejność zdejmowania przy RW: najkrótszy termin (przeterminowane pierwsze), partie bez terminu na końcu</summary>
+    private List<StockLot> GetWriteOffOrder(Product product)
+    {
+        return LotsOf(product)
+            .OrderBy(lot => lot.ExpiryDate ?? DateOnly.MaxValue)
+            .ThenBy(lot => lot.ReceivedOn)
+            .ToList();
+    }
     /// <summary>Zapamiętuje obecny stan wszystkich partii, żeby dało się go przywrócić</summary>
     internal StockSnapshot CreateSnapshot()
     {
