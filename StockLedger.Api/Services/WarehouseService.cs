@@ -245,6 +245,81 @@ public class WarehouseService
         }
     }
     
+    /// <summary>Dodaje linię do roboczego dokumentu</summary>
+    public DocumentDto AddLine(Guid id, AddDocumentLineRequest request)
+    {
+        lock (_lock)
+        {
+            var document = _system.GetDocument(id);
+            document.AddLine(CreateLine(document.Prefix, request));
+            _repository.Save(_system);
+            return DocumentMapper.ToDto(document);
+        }
+    }
+
+    /// <summary>Usuwa linię o podanym numerze (liczonym od zera) z roboczego dokumentu</summary>
+    public DocumentDto RemoveLine(Guid id, int index)
+    {
+        lock (_lock)
+        {
+            var document = _system.GetDocument(id);
+            document.RemoveLine(index);
+            _repository.Save(_system);
+            return DocumentMapper.ToDto(document);
+        }
+    }
+
+    /// <summary>Księguje dokument: zmienia stan magazynu i nadaje numer</summary>
+    public DocumentDto PostDocument(Guid id)
+    {
+        lock (_lock)
+        {
+            var document = _system.PostDocument(id);
+            _repository.Save(_system);
+            return DocumentMapper.ToDto(document);
+        }
+    }
+
+    /// <summary>Anuluje roboczy dokument</summary>
+    public DocumentDto CancelDocument(Guid id)
+    {
+        lock (_lock)
+        {
+            var document = _system.GetDocument(id);
+            document.Cancel();
+            _repository.Save(_system);
+            return DocumentMapper.ToDto(document);
+        }
+    }
+
+    private DocumentLine CreateLine(string prefix, AddDocumentLineRequest request)
+    {
+        var product = _system.GetProduct(request.Sku);
+        var quantity = new Quantity(request.Quantity, product.Unit);
+
+        if (prefix == "PZ")
+        {
+            var location = _system.GetLocation(request.LocationCode ?? string.Empty);
+            return DocumentLine.ForReceipt(product, quantity, new Money(request.UnitPrice), location, request.ExpiryDate);
+            
+        }
+
+        if (prefix == "WZ")
+        {
+            return DocumentLine.ForIssue(product, quantity);
+        }
+
+        if (prefix == "MM")
+        {
+            var source = _system.GetLocation(request.SourceLocationCode ?? string.Empty);
+            var destination = _system.GetLocation(request.LocationCode ?? string.Empty);
+            return DocumentLine.ForTransfer(product, quantity, source, destination);
+        }
+
+        throw new ArgumentException($"Do dokumentu {prefix} nie można ręcznie dodawać linii.");
+    }
+    
+    
     private static Unit ParseUnit(string text)
     {
         // TryParse przyjmuje też liczby (np. "99"), dlatego dodatkowo IsDefined.
@@ -266,6 +341,7 @@ public class WarehouseService
         throw new ArgumentException($"Nieznana metoda wyceny: {text}.");
     }
 
+    
     private static ContractorType ParseContractorType(string text)
     {
         if (Enum.TryParse(text, true, out ContractorType type) && Enum.IsDefined(type))
