@@ -57,6 +57,9 @@ public class WarehouseService
                 request.TracksExpiry,
                 ParseValuation(request.Valuation));
 
+            product.Category = request.Category;
+            product.MinStock = request.MinStock;
+            
             _system.AddProduct(product);
             _repository.Save(_system);
             return ProductMapper.ToDto(product);
