@@ -177,6 +177,74 @@ public class WarehouseService
         }
     }
     
+    /// <summary>
+    /// Wszystkie dokumenty magazynowe
+    /// </summary>
+    /// <returns></returns>
+    public List<DocumentDto> GetDocuments()
+    {
+        lock (_lock)
+        {
+            var result = new List<DocumentDto>();
+            foreach (var document in _system.Documents)
+            {
+                result.Add(DocumentMapper.ToDto(document));
+            }
+
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// Dokument o podanym identyfikatorze
+    /// </summary>
+    public DocumentDto GetDocument(Guid id)
+    {
+        lock (_lock)
+        {
+            return DocumentMapper.ToDto(_system.GetDocument(id));
+        }
+    }
+
+    /// <summary>
+    /// Tworzy roboczy dokument PZ
+    /// </summary>
+    public DocumentDto CreateReceipt(CreateDocumentRequest request)
+    {
+        lock (_lock)
+        {
+            var document = _system.CreateReceipt(request.Date, request.ContractorTaxId ?? string.Empty);
+            _repository.Save(_system);
+            return DocumentMapper.ToDto(document);
+        }
+    }
+
+    /// <summary>
+    /// Tworzy roboczy dokument WZ
+    /// </summary>
+    public DocumentDto CreateIssue(CreateDocumentRequest request)
+    {
+        lock (_lock)
+        {
+            var document = _system.CreateIssue(request.Date, request.ContractorTaxId ?? string.Empty);
+            _repository.Save(_system);
+            return DocumentMapper.ToDto(document);
+        }
+    }
+    
+    /// <summary>
+    /// Tworzy roboczy dokument MM
+    /// </summary>
+    public DocumentDto CreateTransfer(CreateDocumentRequest request)
+    {
+        lock (_lock)
+        {
+            var document = _system.CreateTransfer(request.Date);
+            _repository.Save(_system);
+            return DocumentMapper.ToDto(document);
+        }
+    }
+    
     private static Unit ParseUnit(string text)
     {
         // TryParse przyjmuje też liczby (np. "99"), dlatego dodatkowo IsDefined.
