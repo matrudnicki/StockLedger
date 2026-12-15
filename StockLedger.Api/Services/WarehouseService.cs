@@ -144,6 +144,7 @@ public class WarehouseService
         lock (_lock)
         {
             var warehouse = _system.AddWarehouse(request.Code, request.Name);
+            _repository.Save(_system);
             return WarehouseMapper.ToDto(warehouse, _system.Stock);
             
         }
@@ -157,6 +158,7 @@ public class WarehouseService
         lock (_lock)
         {
             var zone = _system.GetWarehouse(warehouseCode).AddZone(request.Code, request.Name);
+            _repository.Save(_system);
             return WarehouseMapper.ToDto(zone, _system.Stock);
         }
     }
