@@ -69,6 +69,34 @@ public class DocumentsController : ControllerBase
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
+    /// <summary>Dodaje linię do roboczego dokumentu</summary>
+    [HttpPost("{id}/lines")]
+    public ActionResult<DocumentDto> AddLine(Guid id, AddDocumentLineRequest request)
+    {
+        return _service.AddLine(id, request);
+    }
+
     
+    /// <summary>Usuwa linię o podanym numerze (liczonym od zera) z roboczego dokumentu</summary>
+    [HttpDelete("{id}/lines/{index}")]
+    public ActionResult<DocumentDto> RemoveLine(Guid id, int index)
+    {
+        return _service.RemoveLine(id, index);
+    }
+
+    /// <summary>Księguje dokument: zmienia stan magazynu i nadaje numer</summary>
+    [HttpPost("{id}/post")]
+    public ActionResult<DocumentDto> PostDocument(Guid id)
+    {
+        return _service.PostDocument(id);
+    }
+    
+
+    /// <summary>Anuluje roboczy dokument</summary>
+    [HttpPost("{id}/cancel")]
+    public ActionResult<DocumentDto> CancelDocument(Guid id)
+    {
+        return _service.CancelDocument(id);
+    }
     
 }
