@@ -57,6 +57,9 @@ public class WarehouseService
                 request.TracksExpiry,
                 ParseValuation(request.Valuation));
 
+            product.Category = request.Category;
+            product.MinStock = request.MinStock;
+            
             _system.AddProduct(product);
             _repository.Save(_system);
             return ProductMapper.ToDto(product);
@@ -141,6 +144,7 @@ public class WarehouseService
         lock (_lock)
         {
             var warehouse = _system.AddWarehouse(request.Code, request.Name);
+            _repository.Save(_system);
             return WarehouseMapper.ToDto(warehouse, _system.Stock);
             
         }
@@ -154,6 +158,7 @@ public class WarehouseService
         lock (_lock)
         {
             var zone = _system.GetWarehouse(warehouseCode).AddZone(request.Code, request.Name);
+            _repository.Save(_system);
             return WarehouseMapper.ToDto(zone, _system.Stock);
         }
     }
@@ -171,6 +176,149 @@ public class WarehouseService
             return WarehouseMapper.ToDto(location, _system.Stock);
         }
     }
+    
+    /// <summary>
+    /// Wszystkie dokumenty magazynowe
+    /// </summary>
+    /// <returns></returns>
+    public List<DocumentDto> GetDocuments()
+    {
+        lock (_lock)
+        {
+            var result = new List<DocumentDto>();
+            foreach (var document in _system.Documents)
+            {
+                result.Add(DocumentMapper.ToDto(document));
+            }
+
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// Dokument o podanym identyfikatorze
+    /// </summary>
+    public DocumentDto GetDocument(Guid id)
+    {
+        lock (_lock)
+        {
+            return DocumentMapper.ToDto(_system.GetDocument(id));
+        }
+    }
+
+    /// <summary>
+    /// Tworzy roboczy dokument PZ
+    /// </summary>
+    public DocumentDto CreateReceipt(CreateDocumentRequest request)
+    {
+        lock (_lock)
+        {
+            var document = _system.CreateReceipt(request.Date, request.ContractorTaxId ?? string.Empty);
+            _repository.Save(_system);
+            return DocumentMapper.ToDto(document);
+        }
+    }
+
+    /// <summary>
+    /// Tworzy roboczy dokument WZ
+    /// </summary>
+    public DocumentDto CreateIssue(CreateDocumentRequest request)
+    {
+        lock (_lock)
+        {
+            var document = _system.CreateIssue(request.Date, request.ContractorTaxId ?? string.Empty);
+            _repository.Save(_system);
+            return DocumentMapper.ToDto(document);
+        }
+    }
+    
+    /// <summary>
+    /// Tworzy roboczy dokument MM
+    /// </summary>
+    public DocumentDto CreateTransfer(CreateDocumentRequest request)
+    {
+        lock (_lock)
+        {
+            var document = _system.CreateTransfer(request.Date);
+            _repository.Save(_system);
+            return DocumentMapper.ToDto(document);
+        }
+    }
+    
+    /// <summary>Dodaje linię do roboczego dokumentu</summary>
+    public DocumentDto AddLine(Guid id, AddDocumentLineRequest request)
+    {
+        lock (_lock)
+        {
+            var document = _system.GetDocument(id);
+            document.AddLine(CreateLine(document.Prefix, request));
+            _repository.Save(_system);
+            return DocumentMapper.ToDto(document);
+        }
+    }
+
+    /// <summary>Usuwa linię o podanym numerze (liczonym od zera) z roboczego dokumentu</summary>
+    public DocumentDto RemoveLine(Guid id, int index)
+    {
+        lock (_lock)
+        {
+            var document = _system.GetDocument(id);
+            document.RemoveLine(index);
+            _repository.Save(_system);
+            return DocumentMapper.ToDto(document);
+        }
+    }
+
+    /// <summary>Księguje dokument: zmienia stan magazynu i nadaje numer</summary>
+    public DocumentDto PostDocument(Guid id)
+    {
+        lock (_lock)
+        {
+            var document = _system.PostDocument(id);
+            _repository.Save(_system);
+            return DocumentMapper.ToDto(document);
+        }
+    }
+
+    /// <summary>Anuluje roboczy dokument</summary>
+    public DocumentDto CancelDocument(Guid id)
+    {
+        lock (_lock)
+        {
+            var document = _system.GetDocument(id);
+            document.Cancel();
+            _repository.Save(_system);
+            return DocumentMapper.ToDto(document);
+        }
+    }
+
+    private DocumentLine CreateLine(string prefix, AddDocumentLineRequest request)
+    {
+        var product = _system.GetProduct(request.Sku);
+        var quantity = new Quantity(request.Quantity, product.Unit);
+
+        if (prefix == "PZ")
+        {
+            var location = _system.GetLocation(request.LocationCode ?? string.Empty);
+            return DocumentLine.ForReceipt(product, quantity, new Money(request.UnitPrice), location, request.ExpiryDate);
+            
+        }
+
+        if (prefix == "WZ")
+        {
+            return DocumentLine.ForIssue(product, quantity);
+        }
+
+        if (prefix == "MM")
+        {
+            var source = _system.GetLocation(request.SourceLocationCode ?? string.Empty);
+            var destination = _system.GetLocation(request.LocationCode ?? string.Empty);
+            return DocumentLine.ForTransfer(product, quantity, source, destination);
+        }
+
+        throw new ArgumentException($"Do dokumentu {prefix} nie można ręcznie dodawać linii.");
+    }
+    
     
     private static Unit ParseUnit(string text)
     {
@@ -193,6 +341,7 @@ public class WarehouseService
         throw new ArgumentException($"Nieznana metoda wyceny: {text}.");
     }
 
+    
     private static ContractorType ParseContractorType(string text)
     {
         if (Enum.TryParse(text, true, out ContractorType type) && Enum.IsDefined(type))

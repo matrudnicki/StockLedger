@@ -13,11 +13,14 @@ public static class ProductMapper
         {
             Sku = product.Sku,
             Name = product.Name,
+            Category = product.Category,
             Unit = product.Unit.ToString(),
             UnitWeightKg = product.UnitWeightKg,
             ListPrice = product.ListPrice.Amount,
+            MinStock = product.MinStock,
             TracksExpiry = product.TracksExpiry,
-            Valuation = product.Valuation.ToString()
+            Valuation = product.Valuation.ToString(),
+            IsActive = product.IsActive
         };
     }
 }
