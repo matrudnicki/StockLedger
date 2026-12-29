@@ -361,6 +361,69 @@ public class WarehouseService
             return DocumentMapper.ToDto(document);
         }
     }
+    
+    /// <summary>Stan każdego towaru z katalogu (także zerowy)</summary>
+    public List<StockSummaryDto> GetStock()
+    {
+        lock (_lock)
+        {
+            var result = new List<StockSummaryDto>();
+            foreach (var product in _system.Products)
+            {
+                result.Add(StockMapper.ToSummaryDto(product, _system.Stock));
+            }
+
+            return result;
+        }
+    }
+
+    /// <summary>Stan jednego towaru</summary>
+    public StockSummaryDto GetProductStock(string sku)
+    {
+        lock (_lock)
+        {
+            var product = _system.GetProduct(sku);
+            return StockMapper.ToSummaryDto(product, _system.Stock);
+        }
+    }
+
+    /// <summary>
+    /// Partie w magazynie, opcjonalnie tylko jednego towaru albo jednej lokalizacji
+    /// </summary>
+    public List<StockLotDto> GetLots(string? sku, string? locationCode)
+    {
+        lock (_lock)
+        {
+            var result = new List<StockLotDto>();
+            foreach (var lot in _system.Stock.Lots)
+            {
+                if (LotMatches(lot, sku, locationCode))
+                {
+                    result.Add(StockMapper.ToLotDto(lot));
+                }
+            }
+
+            return result;
+        }
+    }
+
+    
+    private static bool LotMatches(StockLot lot, string? sku, string? locationCode)
+    {
+        if (!string.IsNullOrWhiteSpace(sku)
+            && !string.Equals(lot.Product.Sku, sku.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(locationCode)
+            && !string.Equals(lot.Location.FullCode, locationCode.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return true;
+    }
 
     private DocumentLine CreateLine(string prefix, AddDocumentLineRequest request)
     {
