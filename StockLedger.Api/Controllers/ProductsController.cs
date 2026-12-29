@@ -38,4 +38,12 @@ public class ProductsController : ControllerBase
         var created = _service.AddProduct(request);
         return CreatedAtAction(nameof(Get), new { sku = created.Sku }, created);
     }
+    
+    /// <summary>Zmienia nazwę, kategorię,  cenę i minimalny stan towaru</summary>
+    [HttpPut("{sku}")]
+    public ActionResult<ProductDto> Update(string sku, UpdateProductRequest request)
+    {
+        return _service.UpdateProduct(sku, request);
+    }
+    
 }

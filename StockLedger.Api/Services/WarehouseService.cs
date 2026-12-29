@@ -65,6 +65,41 @@ public class WarehouseService
             return ProductMapper.ToDto(product);
         }
     }
+    
+    /// <summary>
+    /// Zmienia nazwę, kategorię, cenę i minimalny stan towaru
+    /// </summary>
+    public ProductDto UpdateProduct(string sku, UpdateProductRequest request)
+    {
+        lock (_lock)
+        {
+            var product = _system.GetProduct(sku);
+            CheckProductUpdate(request);
+
+            product.Name = request.Name;
+            product.Category = request.Category;
+            product.ListPrice = new Money(request.ListPrice);
+            product.MinStock = request.MinStock;
+
+            _repository.Save(_system);
+            return ProductMapper.ToDto(product);
+        }
+    }
+
+    private static void CheckProductUpdate(UpdateProductRequest request)
+    {
+        // Sprawdza wszystko przed zmianą, żeby towar nie został zmieniony w połowicznie
+        if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Category))
+        {
+            throw new ArgumentException("Nazwa i kategoria nie mogą być puste.");
+        }
+
+        if (request.ListPrice < 0 || request.MinStock < 0)
+        {
+            throw new ArgumentException("Cena i minimalny stan nie mogą być ujemne.");
+        }
+    }
+    
 
     /// <summary>Wszyscy kontrahenci</summary>
     public List<ContractorDto> GetContractors()
