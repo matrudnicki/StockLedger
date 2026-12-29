@@ -17,11 +17,11 @@ public class ProductsController : ControllerBase
         _service = service;
     }
 
-    /// <summary>Lista towarów</summary>
+    /// <summary>Lista towarów z wyszukiwaniem po SKU lub nazwie i filtrem kategorii</summary>
     [HttpGet]
-    public ActionResult<List<ProductDto>> GetAll()
+    public ActionResult<List<ProductDto>> GetAll(string? search, string? category, bool includeInactive = true)
     {
-        return _service.GetProducts();
+        return _service.GetProducts(search, category, includeInactive);
     }
 
     /// <summary>Jeden towar</summary>

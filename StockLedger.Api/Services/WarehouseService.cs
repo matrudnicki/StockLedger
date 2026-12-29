@@ -20,13 +20,13 @@ public class WarehouseService
         _system = DemoData.Create();
     }
 
-    /// <summary>Wszystkie towary</summary>
-    public List<ProductDto> GetProducts()
+    /// <summary>Towary pasujące do wyszukiwania</summary>
+    public List<ProductDto> GetProducts(string? search, string? category, bool includeInactive)
     {
         lock (_lock)
         {
             var result = new List<ProductDto>();
-            foreach (var product in _system.Products)
+            foreach (var product in _system.FindProducts(search, category, includeInactive))
             {
                 result.Add(ProductMapper.ToDto(product));
             }
