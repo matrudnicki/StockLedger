@@ -126,6 +126,16 @@ public class WarehouseService
         }
     }
     
+    /// <summary>Usuwa towar bez historii ruchów (towar z historią można tylko wycofać)</summary>
+    public void RemoveProduct(string sku)
+    {
+        lock (_lock)
+        {
+            _system.RemoveProduct(sku);
+            _repository.Save(_system);
+        }
+    }
+    
     /// <summary>Wszyscy kontrahenci</summary>
     public List<ContractorDto> GetContractors()
     {

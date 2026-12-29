@@ -60,4 +60,12 @@ public class ProductsController : ControllerBase
     {
         return _service.ActivateProduct(sku);
     }
+    
+    /// <summary>Usuwa towar bez historii ruchów</summary>
+    [HttpDelete("{sku}")]
+    public IActionResult Delete(string sku)
+    {
+        _service.RemoveProduct(sku);
+        return NoContent();
+    }
 }
