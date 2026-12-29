@@ -20,13 +20,13 @@ public class WarehouseService
         _system = DemoData.Create();
     }
 
-    /// <summary>Wszystkie towary</summary>
-    public List<ProductDto> GetProducts()
+    /// <summary>Towary pasujące do wyszukiwania</summary>
+    public List<ProductDto> GetProducts(string? search, string? category, bool includeInactive)
     {
         lock (_lock)
         {
             var result = new List<ProductDto>();
-            foreach (var product in _system.Products)
+            foreach (var product in _system.FindProducts(search, category, includeInactive))
             {
                 result.Add(ProductMapper.ToDto(product));
             }
@@ -65,7 +65,77 @@ public class WarehouseService
             return ProductMapper.ToDto(product);
         }
     }
+    
+    /// <summary>
+    /// Zmienia nazwę, kategorię, cenę i minimalny stan towaru
+    /// </summary>
+    public ProductDto UpdateProduct(string sku, UpdateProductRequest request)
+    {
+        lock (_lock)
+        {
+            var product = _system.GetProduct(sku);
+            CheckProductUpdate(request);
 
+            product.Name = request.Name;
+            product.Category = request.Category;
+            product.ListPrice = new Money(request.ListPrice);
+            product.MinStock = request.MinStock;
+
+            _repository.Save(_system);
+            return ProductMapper.ToDto(product);
+        }
+    }
+
+    private static void CheckProductUpdate(UpdateProductRequest request)
+    {
+        // Sprawdza wszystko przed zmianą, żeby towar nie został zmieniony w połowicznie
+        if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Category))
+        {
+            throw new ArgumentException("Nazwa i kategoria nie mogą być puste.");
+        }
+
+        if (request.ListPrice < 0 || request.MinStock < 0)
+        {
+            throw new ArgumentException("Cena i minimalny stan nie mogą być ujemne.");
+        }
+    }
+    
+    
+    /// <summary>Wycofuje towar, zostaje w historii, ale nie można go już przyjmować</summary>
+    public ProductDto DeactivateProduct(string sku)
+    {
+        lock (_lock)
+        {
+            var product = _system.GetProduct(sku);
+            product.Deactivate();
+            _repository.Save(_system);
+            return ProductMapper.ToDto(product);
+        }
+    }
+    
+
+    /// <summary>Przywraca wycofany towar</summary>
+    public ProductDto ActivateProduct(string sku)
+    {
+        lock (_lock)
+        {
+            var product = _system.GetProduct(sku);
+            product.Activate();
+            _repository.Save(_system);
+            return ProductMapper.ToDto(product);
+        }
+    }
+    
+    /// <summary>Usuwa towar bez historii ruchów (towar z historią można tylko wycofać)</summary>
+    public void RemoveProduct(string sku)
+    {
+        lock (_lock)
+        {
+            _system.RemoveProduct(sku);
+            _repository.Save(_system);
+        }
+    }
+    
     /// <summary>Wszyscy kontrahenci</summary>
     public List<ContractorDto> GetContractors()
     {
