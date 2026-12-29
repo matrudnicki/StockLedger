@@ -46,4 +46,18 @@ public class ProductsController : ControllerBase
         return _service.UpdateProduct(sku, request);
     }
     
+    /// <summary>Wycofuje towar</summary>
+    [HttpPost("{sku}/deactivate")]
+    public ActionResult<ProductDto> Deactivate(string sku)
+    {
+        return _service.DeactivateProduct(sku);
+    }
+
+    
+    /// <summary>Przywraca wycofany towar</summary>
+    [HttpPost("{sku}/activate")]
+    public ActionResult<ProductDto> Activate(string sku)
+    {
+        return _service.ActivateProduct(sku);
+    }
 }

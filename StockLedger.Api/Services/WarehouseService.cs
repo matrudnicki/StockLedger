@@ -100,7 +100,32 @@ public class WarehouseService
         }
     }
     
+    
+    /// <summary>Wycofuje towar, zostaje w historii, ale nie można go już przyjmować</summary>
+    public ProductDto DeactivateProduct(string sku)
+    {
+        lock (_lock)
+        {
+            var product = _system.GetProduct(sku);
+            product.Deactivate();
+            _repository.Save(_system);
+            return ProductMapper.ToDto(product);
+        }
+    }
+    
 
+    /// <summary>Przywraca wycofany towar</summary>
+    public ProductDto ActivateProduct(string sku)
+    {
+        lock (_lock)
+        {
+            var product = _system.GetProduct(sku);
+            product.Activate();
+            _repository.Save(_system);
+            return ProductMapper.ToDto(product);
+        }
+    }
+    
     /// <summary>Wszyscy kontrahenci</summary>
     public List<ContractorDto> GetContractors()
     {
